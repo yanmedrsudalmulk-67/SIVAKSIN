@@ -76,7 +76,7 @@ export default function InformedConsentDoc({
 
   return (
     <div
-      className={`print-document-f4 bg-white text-black font-sans mx-auto p-3.5 sm:p-8 md:p-12 w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
+      className={`print-document-f4 bg-white text-black font-sans mx-auto p-4 sm:p-8 md:p-[25mm] w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
         isPrintMode ? 'print-container' : ''
       }`}
       style={{ minHeight: '330mm', color: '#000000', backgroundColor: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }}
@@ -85,23 +85,23 @@ export default function InformedConsentDoc({
       <OfficialDocHeader fontFamily="Arial, Helvetica, sans-serif" />
 
       {/* Judul Formulir */}
-      <div className="text-center my-4 sm:my-6">
-        <h2 className="font-black text-[13px] sm:text-[15px] md:text-[16px] tracking-wider uppercase underline text-black leading-tight">
+      <div className="text-center my-4 sm:my-5">
+        <h2 className="font-black text-[13px] sm:text-[15px] md:text-[15.5px] tracking-wider uppercase underline text-black leading-tight" style={{ color: '#000000' }}>
           FORMULIR PERSETUJUAN / IZIN* TINDAKAN VAKSINASI
         </h2>
       </div>
 
       {/* Bagian Pertama - Pihak yang menyatakan */}
-      <div className="text-[11px] sm:text-[12.5px] leading-relaxed text-black space-y-2">
+      <div className="text-[11px] sm:text-[12px] leading-snug text-black space-y-2" style={{ color: '#000000' }}>
         <p>Saya yang bertanda tangan di bawah ini :</p>
 
-        <div className="space-y-3 sm:space-y-1.5 pl-0 sm:pl-4">
+        <div className="space-y-2.5 sm:space-y-1.5 pl-0 sm:pl-4">
           <div className="grid grid-cols-12 gap-1 items-baseline">
             <div className="col-span-3 flex justify-between pr-2">
               <span>Nama</span>
               <span>:</span>
             </div>
-            <div className="col-span-9 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-9 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {nama}
             </div>
           </div>
@@ -111,7 +111,7 @@ export default function InformedConsentDoc({
               <span>Alamat</span>
               <span>:</span>
             </div>
-            <div className="col-span-9 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-9 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {alamat}
             </div>
           </div>
@@ -121,7 +121,7 @@ export default function InformedConsentDoc({
               <span>No. Telp</span>
               <span>:</span>
             </div>
-            <div className="col-span-9 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-9 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {noTelp}
             </div>
           </div>
@@ -129,17 +129,20 @@ export default function InformedConsentDoc({
 
         {/* Pernyataan persetujuan terhadap sasaran */}
         <div className="pt-2">
-          <p className="leading-relaxed">
+          <p className="leading-snug">
             Dengan ini menyatakan dengan sesungguhnya telah memberikan{' '}
             <strong className="tracking-wide">PERSETUJUAN / IZIN*</strong> untuk diberikan vaksinasi :
           </p>
-          <div className="border-b border-dotted border-black/70 font-semibold px-2 py-1 mt-1 text-[13px] bg-slate-50/50 print:bg-transparent">
+          <div
+            className="font-semibold px-2 py-1 mt-1 text-[12.5px] leading-snug bg-white text-black"
+            style={{ backgroundColor: '#ffffff', color: '#000000', borderBottom: '1px dotted #000000' }}
+          >
             {jenisVaksin}
           </div>
         </div>
 
         <div className="pt-2">
-          <p className="font-semibold text-black">
+          <p className="font-semibold text-black" style={{ color: '#000000' }}>
             Terhadap diri saya sendiri / suami / istri / anak / ayah / ibu saya :
           </p>
         </div>
@@ -151,7 +154,7 @@ export default function InformedConsentDoc({
               <span>Nama</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {nama}
             </div>
           </div>
@@ -161,7 +164,7 @@ export default function InformedConsentDoc({
               <span>Umur</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {calculateAge(tglLahir)}
             </div>
           </div>
@@ -171,7 +174,7 @@ export default function InformedConsentDoc({
               <span>Nomor Paspor</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {passport}
             </div>
           </div>
@@ -181,7 +184,7 @@ export default function InformedConsentDoc({
               <span>Tempat tanggal lahir</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {tempatLahir}{formatTtlDate(tglLahir) ? `, ${formatTtlDate(tglLahir)}` : ''}
             </div>
           </div>
@@ -191,7 +194,7 @@ export default function InformedConsentDoc({
               <span>Jenis kelamin</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {jenisKelamin}
             </div>
           </div>
@@ -201,7 +204,7 @@ export default function InformedConsentDoc({
               <span>Pekerjaan</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {pekerjaan}
             </div>
           </div>
@@ -211,7 +214,7 @@ export default function InformedConsentDoc({
               <span>Alamat</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {alamat}
             </div>
           </div>
@@ -221,14 +224,14 @@ export default function InformedConsentDoc({
               <span>No. Telp</span>
               <span>:</span>
             </div>
-            <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+            <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
               {noTelp}
             </div>
           </div>
         </div>
 
         {/* Paragraf Penjelasan KIPI & Sukarela */}
-        <div className="pt-3 space-y-2 text-[12px] text-justify leading-relaxed">
+        <div className="pt-3 space-y-2 text-[11.5px] text-justify leading-relaxed" style={{ color: '#000000' }}>
           <p>
             Yang tujuan, sifat dan perlunya tindakan vaksinasi tersebut di atas, serta risiko yang
             dapat ditimbulkan KIPI (Kejadian Ikutan Pasca Imunisasi) telah cukup dijelaskan dan telah
@@ -243,44 +246,44 @@ export default function InformedConsentDoc({
 
       {/* Tanggal */}
       <div className="mt-4 flex justify-end">
-        <p className="text-[12px]">{currentDateDisplay()}</p>
+        <p className="text-[11.5px]" style={{ color: '#000000' }}>{currentDateDisplay()}</p>
       </div>
 
       {/* Area Tanda Tangan Sesuai Dokumen Asli: 3 Kolom Atas, 1 Kolom Bawah */}
-      <div className="mt-4 grid grid-cols-3 gap-4 text-center text-[12px]">
+      <div className="mt-3 grid grid-cols-3 gap-4 text-center text-[11.5px]" style={{ color: '#000000' }}>
         {/* Saksi I */}
         <div className="flex flex-col items-center">
-          <p className="font-bold text-black mb-14 leading-tight">Saksi dari pihak pasien</p>
-          <div className="border-b border-black w-40"></div>
+          <p className="font-bold text-black mb-12 leading-tight">Saksi dari pihak pasien</p>
+          <div className="w-36" style={{ borderBottom: '1px solid #000000' }}></div>
           <p className="mt-1">( ........................................ )</p>
         </div>
 
         {/* Dokter Vaksinator */}
         <div className="flex flex-col items-center">
-          <p className="font-bold text-black mb-14 leading-tight">Dokter Vaksinator</p>
-          <div className="border-b border-black w-40"></div>
+          <p className="font-bold text-black mb-12 leading-tight">Dokter Vaksinator</p>
+          <div className="w-36" style={{ borderBottom: '1px solid #000000' }}></div>
           <p className="mt-1 font-bold">( {namaDokter} )</p>
         </div>
 
         {/* Yang membuat Keterangan */}
         <div className="flex flex-col items-center">
-          <p className="font-bold text-black mb-14 leading-tight">Yang membuat Keterangan</p>
-          <div className="border-b border-black w-40"></div>
+          <p className="font-bold text-black mb-12 leading-tight">Yang membuat Keterangan</p>
+          <div className="w-36" style={{ borderBottom: '1px solid #000000' }}></div>
           <p className="mt-1 font-bold">( {nama} )</p>
         </div>
       </div>
 
       {/* Saksi II (Pihak RS) di baris bawah */}
-      <div className="mt-6 flex justify-start text-center text-[12px]">
+      <div className="mt-5 flex justify-start text-center text-[11.5px]" style={{ color: '#000000' }}>
         <div className="flex flex-col items-center w-1/3">
-          <p className="font-bold text-black mb-14 leading-tight">Saksi dari pihak RS</p>
-          <div className="border-b border-black w-40"></div>
+          <p className="font-bold text-black mb-12 leading-tight">Saksi dari pihak RS</p>
+          <div className="w-36" style={{ borderBottom: '1px solid #000000' }}></div>
           <p className="mt-1">( ........................................ )</p>
         </div>
       </div>
 
       {/* Catatan Kaki Resmi */}
-      <div className="mt-8 pt-2 border-t border-black/40 text-[10.5px] italic text-black/90 space-y-0.5">
+      <div className="mt-6 pt-2 text-[10px] italic space-y-0.5" style={{ borderTop: '1px solid #000000', color: '#000000' }}>
         <p>*) Ket : "PERSETUJUAN" buat orang dewasa, kata "IZIN" dicoret</p>
         <p className="pl-4">"IZIN" buat anak-anak, kata "PERSETUJUAN" dicoret</p>
       </div>

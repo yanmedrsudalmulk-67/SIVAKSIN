@@ -88,45 +88,70 @@ export default function InformedConsent() {
   const handlePrint = async () => {
     const container = document.getElementById('print-document-container');
     if (!container) return;
-    
+
     // Find the actual document sheet (first child)
     const targetDoc = (container.firstElementChild as HTMLElement) || container;
-    
+
     setIsGeneratingPdf(true);
-    
+
     // Save original styles to restore after export
     const origBoxShadow = targetDoc.style.boxShadow;
     const origBorder = targetDoc.style.border;
     const origWidth = targetDoc.style.width;
     const origMaxWidth = targetDoc.style.maxWidth;
+    const origMinHeight = targetDoc.style.minHeight;
     const origPadding = targetDoc.style.padding;
-    
+
     try {
-      // Set exact standard F4 dimensions (215mm = 814px at 96 DPI)
+      // Capture content box tightly at 700px width (mapped cleanly into 165mm inside 25mm F4 margins)
+      const captureWidth = 700;
       targetDoc.style.boxShadow = 'none';
       targetDoc.style.border = 'none';
-      targetDoc.style.width = '814px';
-      targetDoc.style.maxWidth = '814px';
-      targetDoc.style.padding = '44px 48px';
-      
-      const docName = activeDoc === 'permohonan' ? 'Permohonan' 
-                    : activeDoc === 'consent' ? 'Informed_Consent' 
+      targetDoc.style.width = `${captureWidth}px`;
+      targetDoc.style.maxWidth = `${captureWidth}px`;
+      targetDoc.style.minHeight = 'auto';
+      targetDoc.style.padding = '0px';
+
+      const docName = activeDoc === 'permohonan' ? 'Permohonan'
+                    : activeDoc === 'consent' ? 'Informed_Consent'
                     : 'Skrining';
       const patientName = selectedBooking?.patient?.name?.replace(/ /g, '_') || 'Pasien';
 
-      // Ultra-sharp rendering with color sanitization
+      // Ultra-sharp lossless rendering with color & input sanitization
       const canvas = await renderHtmlToCanvas(targetDoc, {
         scale: 3, // High quality 300+ DPI
         useCORS: true,
         logging: false,
         backgroundColor: '#ffffff',
-        width: 814,
-        windowWidth: 814,
+        width: captureWidth,
+        windowWidth: 1200,
+        onclone: (clonedDoc, clonedEl) => {
+          const root = clonedEl || clonedDoc.body;
+          if (root) {
+            root.style.backgroundColor = '#ffffff';
+            root.style.color = '#000000';
+            // Replace <input> controls in cloned document with crisp text spans
+            root.querySelectorAll('input[type="text"]').forEach((inp) => {
+              const inputEl = inp as HTMLInputElement;
+              const span = clonedDoc.createElement('span');
+              span.textContent = inputEl.value || '';
+              span.style.cssText = inputEl.style.cssText;
+              span.style.display = 'inline-block';
+              span.style.width = inputEl.style.width || '100%';
+              span.style.minHeight = '16px';
+              span.style.color = '#000000';
+              span.style.backgroundColor = 'transparent';
+              span.style.fontSize = '10.5px';
+              span.style.lineHeight = '1.35';
+              inputEl.replaceWith(span);
+            });
+          }
+        },
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 1.0);
-      
-      // Standard Indonesian Folio / F4 size: 215mm x 330mm
+      const imgData = canvas.toDataURL('image/png');
+
+      // Standard Indonesian Folio / F4 size: 215mm x 330mm with 2.5 cm (25mm) margins on all 4 sides
       const pdf = new jsPDF({
         orientation: 'p',
         unit: 'mm',
@@ -134,19 +159,29 @@ export default function InformedConsent() {
         compress: true,
       });
 
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      
-      // Calculate height proportional to 215mm width
-      const imgWidth = pdfWidth; // 215mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const marginMm = 25; // 2,5 cm kiri, kanan, atas, bawah
+      const pdfWidth = pdf.internal.pageSize.getWidth();   // 215mm
+      const pdfHeight = pdf.internal.pageSize.getHeight(); // 330mm
+      const contentMaxWidth = pdfWidth - marginMm * 2;     // 165mm
+      const contentMaxHeight = pdfHeight - marginMm * 2;   // 280mm
 
-      // Fit into F4 exactly matching on-screen look
-      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pdfHeight));
+      let drawWidth = contentMaxWidth;
+      let drawHeight = (canvas.height * drawWidth) / canvas.width;
+
+      // Keep proportional aspect ratio within 2.5 cm margins on all 4 sides
+      if (drawHeight > contentMaxHeight) {
+        const scaleDown = contentMaxHeight / drawHeight;
+        drawHeight = contentMaxHeight;
+        drawWidth = drawWidth * scaleDown;
+      }
+
+      const drawX = marginMm + (contentMaxWidth - drawWidth) / 2;
+      const drawY = marginMm;
+
+      pdf.addImage(imgData, 'PNG', drawX, drawY, drawWidth, drawHeight);
       pdf.save(`Dokumen_${docName}_${patientName}_F4.pdf`);
     } catch (err) {
       console.error('Gagal membuat PDF:', err);
-      // Fallback to basic print if helper fails
       window.print();
     } finally {
       // Always restore original styles
@@ -154,6 +189,7 @@ export default function InformedConsent() {
       targetDoc.style.border = origBorder;
       targetDoc.style.width = origWidth;
       targetDoc.style.maxWidth = origMaxWidth;
+      targetDoc.style.minHeight = origMinHeight;
       targetDoc.style.padding = origPadding;
       setIsGeneratingPdf(false);
     }

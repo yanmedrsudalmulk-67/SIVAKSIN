@@ -123,7 +123,7 @@ export default function SkriningVaksinDoc({
 
   return (
     <div
-      className={`print-document-f4 bg-white text-black font-sans mx-auto p-3.5 sm:p-8 md:p-10 w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
+      className={`print-document-f4 bg-white text-black font-sans mx-auto p-4 sm:p-8 md:p-[25mm] w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
         isPrintMode ? 'print-container' : ''
       }`}
       style={{ minHeight: '330mm', color: '#000000', backgroundColor: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }}
@@ -133,96 +133,109 @@ export default function SkriningVaksinDoc({
 
       {/* Judul Formulir Skrining */}
       <div className="text-center my-4">
-        <h3 className="font-bold text-[14px] tracking-widest uppercase underline text-black">
+        <h3 className="font-bold text-[13.5px] tracking-widest uppercase underline text-black" style={{ color: '#000000' }}>
           FORMULIR
         </h3>
-        <h2 className="font-black text-[14px] sm:text-[15px] tracking-wide uppercase text-black mt-0.5">
+        <h2 className="font-black text-[13.5px] sm:text-[14.5px] tracking-wide uppercase text-black mt-0.5" style={{ color: '#000000' }}>
           DAFTAR TILIK PENAPISAN KONTRAINDIKASI UNTUK VAKSINASI DEWASA
         </h2>
       </div>
 
-      {/* Bar Identitas Pasien */}
-      <div className="border border-black px-4 py-2 my-3 text-[11px] sm:text-[12px] flex flex-col sm:flex-row justify-between sm:items-center gap-2 bg-slate-50/50 print:bg-transparent font-sans">
+      {/* Bar Identitas Pasien (Putih bersih, tulisan hitam) */}
+      <div
+        className="border border-black px-4 py-2 my-3 text-[11px] sm:text-[12px] flex flex-col sm:flex-row justify-between sm:items-center gap-2 bg-white text-black font-sans"
+        style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+      >
         <div>
-          <span className="font-medium text-black">Nama Pelaku Perjalanan : </span>
-          <strong className="font-bold text-black uppercase">{nama}</strong>
+          <span className="font-medium text-black" style={{ color: '#000000' }}>Nama Pelaku Perjalanan : </span>
+          <strong className="font-bold text-black uppercase" style={{ color: '#000000' }}>{nama}</strong>
         </div>
         <div>
-          <span className="font-medium text-black">Tgl Lahir : </span>
-          <strong className="font-bold text-black font-mono">{formatDateDisplay(tglLahir)}</strong>
+          <span className="font-medium text-black" style={{ color: '#000000' }}>Tgl Lahir : </span>
+          <strong className="font-bold text-black font-mono" style={{ color: '#000000' }}>{formatDateDisplay(tglLahir)}</strong>
         </div>
       </div>
 
-      {/* Tabel 11 Pertanyaan Skrining sesuai scan resmi */}
+      {/* Tabel 11 Pertanyaan Skrining (Putih bersih tanpa warna abu) */}
       <div className="overflow-x-auto my-3">
-        <table className="w-full min-w-[500px] border-collapse border border-black text-[10px] sm:text-[11px] font-sans">
+        <table
+          className="w-full min-w-[500px] border-collapse border border-black text-[10px] sm:text-[11px] font-sans bg-white text-black"
+          style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+        >
           <thead>
-            <tr className="bg-slate-100 print:bg-slate-100 font-bold text-center border-b border-black">
-              <th className="border border-black p-1.5 w-8 text-center align-middle">No</th>
-              <th className="border border-black p-1.5 text-left align-middle">Pertanyaan</th>
-              <th className="border border-black p-1.5 w-12 text-center align-middle">Ya</th>
-              <th className="border border-black p-1.5 w-14 text-center align-middle">Tidak</th>
-              <th className="border border-black p-1.5 w-16 text-center align-middle">Tidak Tahu</th>
-              <th className="border border-black p-1.5 w-32 text-center align-middle">Keterangan</th>
+            <tr
+              className="bg-white text-black font-bold text-center border-b border-black"
+              style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+            >
+              <th className="border border-black px-2 py-2 w-8 text-center align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>No</th>
+              <th className="border border-black px-2 py-2 text-left align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>Pertanyaan</th>
+              <th className="border border-black px-1.5 py-2 w-11 text-center align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>Ya</th>
+              <th className="border border-black px-1.5 py-2 w-12 text-center align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>Tidak</th>
+              <th className="border border-black px-1.5 py-2 w-16 text-center align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>Tidak Tahu</th>
+              <th className="border border-black px-2 py-2 w-28 text-center align-middle" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>Keterangan</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody style={{ backgroundColor: '#ffffff', color: '#000000' }}>
             {SCREENING_QUESTIONS.map((question, idx) => {
               const currentAns = answers[idx];
               return (
-                <tr key={idx} className="border-b border-black hover:bg-slate-50/50">
-                  <td className="border border-black p-1.5 text-center align-middle font-bold">{idx + 1}</td>
-                  <td className="border border-black p-1.5 align-middle leading-snug">{question}</td>
-                  <td className="border border-black p-1 text-center align-middle">
+                <tr key={idx} className="border-b border-black bg-white" style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}>
+                  <td className="border border-black px-1.5 py-1.5 text-center align-middle font-bold" style={{ borderColor: '#000000', color: '#000000' }}>{idx + 1}</td>
+                  <td className="border border-black px-2 py-1.5 align-middle leading-snug" style={{ borderColor: '#000000', color: '#000000' }}>{question}</td>
+                  <td className="border border-black p-1 text-center align-middle" style={{ borderColor: '#000000' }}>
                     <button
                       type="button"
                       disabled={!canEdit}
                       onClick={() => handleAnswerChange(idx, 'ya')}
-                      className={`w-4 h-4 mx-auto rounded-xs border flex items-center justify-center font-bold text-[10px] cursor-pointer transition-colors ${
+                      className={`w-4 h-4 mx-auto border flex items-center justify-center font-bold text-[10px] cursor-pointer ${
                         currentAns === 'ya'
                           ? 'bg-black text-white border-black'
-                          : 'border-black/70 bg-white hover:bg-slate-100'
+                          : 'border-black bg-white text-black'
                       }`}
+                      style={{ borderColor: '#000000', backgroundColor: currentAns === 'ya' ? '#000000' : '#ffffff', color: currentAns === 'ya' ? '#ffffff' : '#000000' }}
                     >
                       {currentAns === 'ya' ? '✓' : ''}
                     </button>
                   </td>
-                  <td className="border border-black p-1 text-center align-middle">
+                  <td className="border border-black p-1 text-center align-middle" style={{ borderColor: '#000000' }}>
                     <button
                       type="button"
                       disabled={!canEdit}
                       onClick={() => handleAnswerChange(idx, 'tidak')}
-                      className={`w-4 h-4 mx-auto rounded-xs border flex items-center justify-center font-bold text-[10px] cursor-pointer transition-colors ${
+                      className={`w-4 h-4 mx-auto border flex items-center justify-center font-bold text-[10px] cursor-pointer ${
                         currentAns === 'tidak'
                           ? 'bg-black text-white border-black'
-                          : 'border-black/70 bg-white hover:bg-slate-100'
+                          : 'border-black bg-white text-black'
                       }`}
+                      style={{ borderColor: '#000000', backgroundColor: currentAns === 'tidak' ? '#000000' : '#ffffff', color: currentAns === 'tidak' ? '#ffffff' : '#000000' }}
                     >
                       {currentAns === 'tidak' ? '✓' : ''}
                     </button>
                   </td>
-                  <td className="border border-black p-1 text-center align-middle">
+                  <td className="border border-black p-1 text-center align-middle" style={{ borderColor: '#000000' }}>
                     <button
                       type="button"
                       disabled={!canEdit}
                       onClick={() => handleAnswerChange(idx, 'tidak_tahu')}
-                      className={`w-4 h-4 mx-auto rounded-xs border flex items-center justify-center font-bold text-[10px] cursor-pointer transition-colors ${
+                      className={`w-4 h-4 mx-auto border flex items-center justify-center font-bold text-[10px] cursor-pointer ${
                         currentAns === 'tidak_tahu'
                           ? 'bg-black text-white border-black'
-                          : 'border-black/70 bg-white hover:bg-slate-100'
+                          : 'border-black bg-white text-black'
                       }`}
+                      style={{ borderColor: '#000000', backgroundColor: currentAns === 'tidak_tahu' ? '#000000' : '#ffffff', color: currentAns === 'tidak_tahu' ? '#ffffff' : '#000000' }}
                     >
                       {currentAns === 'tidak_tahu' ? '✓' : ''}
                     </button>
                   </td>
-                  <td className="border border-black p-1 text-center align-middle">
+                  <td className="border border-black p-1 text-center align-middle" style={{ borderColor: '#000000', color: '#000000' }}>
                     <input
                       type="text"
                       disabled={!canEdit}
                       value={keterangan[idx] || ''}
                       onChange={(e) => handleKeteranganChange(idx, e.target.value)}
                       placeholder=""
-                      className="w-full text-[10px] px-1 py-0.5 bg-transparent outline-none border-b border-dotted border-black/30 focus:border-black text-center"
+                      className="w-full text-[10px] px-1 py-0.5 bg-transparent outline-none text-center text-black"
+                      style={{ color: '#000000', backgroundColor: 'transparent', borderBottom: '1px dotted #555555' }}
                     />
                   </td>
                 </tr>
@@ -232,10 +245,13 @@ export default function SkriningVaksinDoc({
         </table>
       </div>
 
-      {/* Bagian Hasil Keputusan Skrining Medis */}
-      <div className="border border-black p-3 my-3 text-[11.5px] font-sans">
+      {/* Bagian Hasil Keputusan Skrining Medis (Putih dengan tulisan hitam) */}
+      <div
+        className="border border-black p-3 my-3 text-[11px] font-sans bg-white text-black"
+        style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-          <span className="font-bold text-black uppercase tracking-wider text-[12px]">
+          <span className="font-bold text-black uppercase tracking-wider text-[11.5px]" style={{ color: '#000000' }}>
             Hasil Penapisan Medis:
           </span>
           <div className="flex items-center gap-4">
@@ -243,14 +259,21 @@ export default function SkriningVaksinDoc({
               type="button"
               disabled={!canEdit}
               onClick={() => handleStatusChange('layak')}
-              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0 group"
+              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0"
+              style={{ color: '#000000' }}
             >
-              <span className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white group-hover:border-slate-800">
+              <span
+                className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white"
+                style={{ borderColor: '#000000', backgroundColor: '#ffffff' }}
+              >
                 {hasilStatus === 'layak' && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-black"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-black" style={{ backgroundColor: '#000000' }}></span>
                 )}
               </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px]">
+              <span
+                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+              >
                 LAYAK VAKSIN
               </span>
             </button>
@@ -259,14 +282,21 @@ export default function SkriningVaksinDoc({
               type="button"
               disabled={!canEdit}
               onClick={() => handleStatusChange('tunda')}
-              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0 group"
+              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0"
+              style={{ color: '#000000' }}
             >
-              <span className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white group-hover:border-slate-800">
+              <span
+                className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white"
+                style={{ borderColor: '#000000', backgroundColor: '#ffffff' }}
+              >
                 {hasilStatus === 'tunda' && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-black"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-black" style={{ backgroundColor: '#000000' }}></span>
                 )}
               </span>
-              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[11px]">
+              <span
+                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+              >
                 DITUNDA
               </span>
             </button>
@@ -275,14 +305,21 @@ export default function SkriningVaksinDoc({
               type="button"
               disabled={!canEdit}
               onClick={() => handleStatusChange('tidak_layak')}
-              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0 group"
+              className="flex items-center gap-1.5 cursor-pointer font-bold text-left bg-transparent border-none p-0"
+              style={{ color: '#000000' }}
             >
-              <span className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white group-hover:border-slate-800">
+              <span
+                className="w-4 h-4 rounded-full border border-black flex items-center justify-center shrink-0 bg-white"
+                style={{ borderColor: '#000000', backgroundColor: '#ffffff' }}
+              >
                 {hasilStatus === 'tidak_layak' && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-black"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-black" style={{ backgroundColor: '#000000' }}></span>
                 )}
               </span>
-              <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[11px]">
+              <span
+                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+              >
                 TIDAK LAYAK
               </span>
             </button>
@@ -290,7 +327,7 @@ export default function SkriningVaksinDoc({
         </div>
 
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="font-semibold text-black shrink-0">Catatan Khusus Dokter / Petugas:</span>
+          <span className="font-semibold text-black shrink-0" style={{ color: '#000000' }}>Catatan Khusus Dokter / Petugas:</span>
           <input
             type="text"
             disabled={!canEdit}
@@ -307,18 +344,19 @@ export default function SkriningVaksinDoc({
               }
             }}
             placeholder=""
-            className="flex-1 border-b border-dotted border-black/70 px-1 py-0.5 outline-none text-[11px] bg-transparent"
+            className="flex-1 px-1 py-0.5 outline-none text-[11px] bg-transparent text-black"
+            style={{ color: '#000000', backgroundColor: 'transparent', borderBottom: '1px dotted #000000' }}
           />
         </div>
       </div>
 
-      {/* Bagian Tanda Tangan Dokter Penanggung Jawab (Petugas Penapis dihapus sesuai permintaan) */}
-      <div className="mt-8 flex justify-end text-[11.5px] font-sans">
+      {/* Bagian Tanda Tangan Dokter Penanggung Jawab */}
+      <div className="mt-6 flex justify-end text-[11.5px] font-sans text-black" style={{ color: '#000000' }}>
         <div className="text-center w-64">
-          <p className="mb-0.5">Diverifikasi oleh (Dokter Penanggung Jawab):</p>
-          <p className="text-[10.5px] text-slate-500 mb-14">Tanggal: {currentDateDisplay()}</p>
-          <div className="border-b border-black w-48 mx-auto"></div>
-          <p className="mt-1 font-bold">( {namaDokter} )</p>
+          <p className="mb-0.5" style={{ color: '#000000' }}>Diverifikasi oleh (Dokter Penanggung Jawab):</p>
+          <p className="text-[10.5px] mb-14" style={{ color: '#000000' }}>Tanggal: {currentDateDisplay()}</p>
+          <div className="w-48 mx-auto" style={{ borderBottom: '1px solid #000000' }}></div>
+          <p className="mt-1 font-bold" style={{ color: '#000000' }}>( {namaDokter} )</p>
         </div>
       </div>
     </div>

@@ -76,7 +76,7 @@ export default function PermohonanVaksinDoc({
 
   return (
     <div
-      className={`print-document-f4 bg-white text-black font-sans mx-auto p-3.5 sm:p-8 md:p-12 w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
+      className={`print-document-f4 bg-white text-black font-sans mx-auto p-4 sm:p-8 md:p-[25mm] w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
         isPrintMode ? 'print-container' : ''
       }`}
       style={{ minHeight: '330mm', color: '#000000', backgroundColor: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }}
@@ -85,29 +85,29 @@ export default function PermohonanVaksinDoc({
       <OfficialDocHeader fontFamily="Arial, Helvetica, sans-serif" />
 
       {/* Title */}
-      <div className="text-center my-4 sm:my-6">
-        <h3 className="font-bold text-[13px] sm:text-[15px] tracking-widest uppercase underline text-black">
+      <div className="text-center my-4 sm:my-5">
+        <h3 className="font-bold text-[13px] sm:text-[14.5px] tracking-widest uppercase underline text-black" style={{ color: '#000000' }}>
           FORMULIR
         </h3>
-        <h2 className="font-black text-[14px] sm:text-[16px] tracking-wider uppercase text-black mt-0.5">
+        <h2 className="font-black text-[14px] sm:text-[15.5px] tracking-wider uppercase text-black mt-0.5" style={{ color: '#000000' }}>
           PERMOHONAN VAKSINASI
         </h2>
       </div>
 
       {/* Opening statement */}
-      <p className="text-[11px] sm:text-[13px] text-black mb-3">
+      <p className="text-[11px] sm:text-[12.5px] text-black mb-2.5" style={{ color: '#000000' }}>
         Saya yang bertanda tangan dibawah ini :
       </p>
 
       {/* 13 Numbered Items matching reference scan layout */}
-      <div className="space-y-3 sm:space-y-1.5 text-[11px] sm:text-[12.5px] leading-relaxed text-black">
+      <div className="space-y-2.5 sm:space-y-1.5 text-[11px] sm:text-[12px] leading-snug text-black" style={{ color: '#000000' }}>
         {/* 1. Nama */}
         <div className="grid grid-cols-12 gap-1 items-baseline">
           <div className="col-span-4 flex justify-between pr-2">
             <span>1. Nama</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {nama}
           </div>
         </div>
@@ -118,7 +118,7 @@ export default function PermohonanVaksinDoc({
             <span>2. Nomor Paspor</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {passport}
           </div>
         </div>
@@ -129,7 +129,7 @@ export default function PermohonanVaksinDoc({
             <span>3. NIK</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {nik}
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function PermohonanVaksinDoc({
             <span>4. NPWP</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {npwp}
           </div>
         </div>
@@ -151,7 +151,7 @@ export default function PermohonanVaksinDoc({
             <span>5. Tempat Tanggal Lahir</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {tempatLahir}{formatTtlDate(tglLahir) ? `, ${formatTtlDate(tglLahir)}` : ''}
           </div>
         </div>
@@ -162,7 +162,7 @@ export default function PermohonanVaksinDoc({
             <span>6. Jenis Kelamin</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {jenisKelamin}
           </div>
         </div>
@@ -173,13 +173,13 @@ export default function PermohonanVaksinDoc({
             <span>7. Alamat / No. Telp</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {alamat}
           </div>
         </div>
         <div className="grid grid-cols-12 gap-1 items-baseline">
           <div className="col-span-4"></div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             Telp: {noTelp}
           </div>
         </div>
@@ -190,7 +190,7 @@ export default function PermohonanVaksinDoc({
             <span>8. Alamat email</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {email}
           </div>
         </div>
@@ -201,7 +201,7 @@ export default function PermohonanVaksinDoc({
             <span>9. Negara Tujuan</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {negaraTujuan}
           </div>
         </div>
@@ -212,7 +212,7 @@ export default function PermohonanVaksinDoc({
             <span>10. Tanggal Keberangkatan</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px] font-mono tracking-wider">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug font-mono tracking-wider" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {formatDateDisplay(tglKeberangkatan)}
           </div>
         </div>
@@ -223,7 +223,7 @@ export default function PermohonanVaksinDoc({
             <span>11. Jenis Vaksinasi</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {jenisVaksin}
           </div>
         </div>
@@ -234,7 +234,7 @@ export default function PermohonanVaksinDoc({
             <span>12. Nama Travel / Agen</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {namaTravel}
           </div>
         </div>
@@ -245,14 +245,14 @@ export default function PermohonanVaksinDoc({
             <span>13. Alamat Travel / Agen</span>
             <span>:</span>
           </div>
-          <div className="col-span-8 border-b border-dotted border-black/70 font-semibold px-1 pb-0.5 min-h-[20px]">
+          <div className="col-span-8 font-semibold px-1 py-0.5 min-h-[20px] leading-snug" style={{ borderBottom: '1px dotted #000000', color: '#000000' }}>
             {alamatTravel}
           </div>
         </div>
       </div>
 
       {/* Official Paragraphs matching reference scan */}
-      <div className="mt-6 space-y-3.5 text-[12px] text-justify leading-relaxed text-black">
+      <div className="mt-5 space-y-3 text-[11.5px] text-justify leading-relaxed text-black" style={{ color: '#000000' }}>
         <p>
           Dengan ini memohon kepada (Klinik KKP, Klinik, atau Rumah Sakit){' '}
           <strong className="underline uppercase">UOBK RSUD AL-MULK KOTA SUKABUMI</strong> agar
@@ -271,12 +271,12 @@ export default function PermohonanVaksinDoc({
       </div>
 
       {/* Signature Section matching scan */}
-      <div className="mt-8 flex justify-end">
+      <div className="mt-6 flex justify-end" style={{ color: '#000000' }}>
         <div className="text-center w-64">
-          <p className="text-[12px] mb-1">{currentDateDisplay()}</p>
-          <p className="text-[13px] font-bold mb-16">Pemohon</p>
-          <div className="border-b border-black w-48 mx-auto"></div>
-          <p className="text-[12.5px] font-bold mt-1">( {nama} )</p>
+          <p className="text-[11.5px] mb-1">{currentDateDisplay()}</p>
+          <p className="text-[12.5px] font-bold mb-14">Pemohon</p>
+          <div className="w-48 mx-auto" style={{ borderBottom: '1px solid #000000' }}></div>
+          <p className="text-[12px] font-bold mt-1">( {nama} )</p>
         </div>
       </div>
     </div>

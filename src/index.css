@@ -149,17 +149,19 @@ body::-webkit-scrollbar,
   
   @page {
     size: 215mm 330mm;
-    margin: 0;
+    margin: 25mm;
   }
 
   .print-document-f4 {
-    width: 215mm !important;
-    max-width: 215mm !important;
-    min-height: 330mm !important;
+    width: 100% !important;
+    max-width: 165mm !important;
+    min-height: auto !important;
     margin: 0 auto !important;
-    padding: 10mm 14mm !important;
+    padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
     box-sizing: border-box !important;
   }
 
