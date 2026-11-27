@@ -184,10 +184,10 @@ export default function OfficialDocHeader({ fontFamily, className = '' }: Offici
             UOBK RSUD AL-MULK
           </h1>
           <p className="text-[7.5px] sm:text-[10.5px] md:text-[12px] print:text-[12px] font-semibold text-black mt-0.5 sm:mt-1 leading-tight sm:leading-snug" style={{ color: '#000000' }}>
-            Jl. Pelabuhan II KM 6, Lembursitu Kota Sukabumi Tlp.(0266) 6243088
+            Jl. Pelabuhan II KM 6, Lembursitu Kota Sukabumi Tlp (0266) 6243088
           </p>
           <p className="text-[7.5px] sm:text-[10.5px] md:text-[12px] print:text-[12px] font-semibold text-black leading-tight sm:leading-snug" style={{ color: '#000000' }}>
-            Kode Pos 43169 email: <span className="underline font-bold" style={{ color: '#000000' }}>rsudalmulk@gmail.com</span>
+            Kode Pos 43169 email : <span className="underline font-bold" style={{ color: '#000000' }}>rsudalmulk@gmail.com</span>
           </p>
         </div>
 
