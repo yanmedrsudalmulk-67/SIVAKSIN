@@ -110,7 +110,7 @@ export default function SkriningVaksinDoc({
 
   return (
     <div
-      className={`print-document-f4 bg-white text-black font-sans mx-auto p-4 sm:p-8 md:p-[25mm] w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
+      className={`print-document-f4 bg-white text-black mx-auto p-4 sm:p-8 md:p-[25mm] w-full max-w-[215mm] shadow-md border border-slate-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none ${
         isPrintMode ? 'print-container' : ''
       }`}
       style={{ minHeight: '330mm', color: '#000000', backgroundColor: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }}
@@ -130,7 +130,7 @@ export default function SkriningVaksinDoc({
 
       {/* Baris Identitas Pelaku Perjalanan (sesuai format resmi tanpa kotak luar) */}
       <div
-        className="my-4 text-[12px] flex flex-col sm:flex-row justify-between sm:items-baseline gap-3 bg-white text-black font-sans"
+        className="my-4 text-[12px] flex flex-col sm:flex-row justify-between sm:items-baseline gap-3 bg-white text-black"
         style={{ backgroundColor: '#ffffff', color: '#000000' }}
       >
         <div className="flex items-baseline flex-1 gap-1.5">
@@ -156,7 +156,7 @@ export default function SkriningVaksinDoc({
       {/* Tabel 11 Pertanyaan Skrining (Putih bersih, garis hitam, sel ceklis kosong untuk diisi manual dokter) */}
       <div className="overflow-x-auto my-3">
         <table
-          className="w-full min-w-[500px] border-collapse border border-black text-[11px] font-sans bg-white text-black"
+          className="w-full min-w-[500px] border-collapse border border-black text-[11px] bg-white text-black"
           style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
         >
           <thead>
@@ -219,7 +219,7 @@ export default function SkriningVaksinDoc({
       </div>
 
       {/* Bagian Bawah: Diisi oleh (Petugas) & Diverifikasi oleh (Dokter) persis format resmi */}
-      <div className="mt-8 space-y-4 text-[12px] font-sans text-black" style={{ color: '#000000' }}>
+      <div className="mt-8 space-y-4 text-[12px] text-black" style={{ color: '#000000' }}>
         <div className="grid grid-cols-12 gap-2 items-baseline">
           <div className="col-span-4 flex justify-between pr-2">
             <span>Diisi oleh (Petugas)</span>
