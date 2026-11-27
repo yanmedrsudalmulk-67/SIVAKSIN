@@ -5,6 +5,7 @@ import { getDb, saveDb, saveUploadedFile } from './dbHandler.js';
 import { getTunnelStatus, startTunnel, stopTunnel } from './tunnelManager.js';
 import { syncFromApiik, getSyncStatus, startAutoSync } from './apiikService.js';
 import { syncBookingToSimrs, deleteBookingFromSimrs, testSimrsConnection, updateSimrsDoctor, DEFAULT_SIMRS_CONFIG } from './simrsService.js';
+import { extractIdentityDocument } from './identityOcrService.js';
 
 let backgroundStarted = false;
 /** Mulai layanan sinkronisasi latar belakang APIIK hanya saat server HTTP berjalan. */
@@ -126,6 +127,21 @@ export async function handleLocalApi(req, res, next) {
       const fullSync = Boolean(body && body.fullSync);
       const result = await syncFromApiik(fullSync);
       return sendJson(result.ok ? 200 : 500, result);
+    });
+    return;
+  }
+
+  // 1.3 OCR Identitas Pasien (KTP & Paspor) berbasis Gemini multimodal server-side
+  if (pathname === '/api/ocr/identity' && req.method === 'POST') {
+    readBody(async (err, body) => {
+      if (err || !body || typeof body !== 'object') {
+        return sendJson(400, { ok: false, error: 'Payload permintaan OCR tidak valid.' });
+      }
+      const result = await extractIdentityDocument({
+        docType: body.docType,
+        fileData: body.fileData,
+      });
+      return sendJson(result.status || (result.ok ? 200 : 500), result);
     });
     return;
   }

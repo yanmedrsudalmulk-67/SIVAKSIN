@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronLeft, CheckCircle2, UploadCloud, Calendar as CalendarIcon, 
   Clock, CreditCard, User, FileText, Phone, Plane, ChevronDown, 
   Check, Loader2, Syringe, AlertCircle, Sparkles, Building, MapPin, 
-  Briefcase, Mail, Hash, FileCheck2, ArrowRight
+  Briefcase, Mail, Hash, FileCheck2, ArrowLeft, ArrowRight, RefreshCw
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/AppContext';
@@ -13,6 +13,13 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { format, addDays } from 'date-fns';
 import { id } from 'date-fns/locale';
 import CountrySelect from '../components/CountrySelect';
+import { extractIdentityFromDocument } from '../services/identityOcrClient';
+import {
+  mergeIdentityIntoForm,
+  ExtractedIdentity,
+  AutoFilledSourceMap,
+  IdentityDocType,
+} from '../utils/identityMerge';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -25,6 +32,19 @@ export default function Register() {
   const [isUploadingPassport, setIsUploadingPassport] = useState(false);
   const [uploadKtpStatus, setUploadKtpStatus] = useState<string>('');
   const [uploadPassportStatus, setUploadPassportStatus] = useState<string>('');
+
+  // OCR state untuk pembacaan otomatis KTP & Paspor
+  const [isScanningKtp, setIsScanningKtp] = useState(false);
+  const [isScanningPassport, setIsScanningPassport] = useState(false);
+  const [ocrKtpMessage, setOcrKtpMessage] = useState<string>('');
+  const [ocrPassportMessage, setOcrPassportMessage] = useState<string>('');
+  const [ocrKtpError, setOcrKtpError] = useState<string>('');
+  const [ocrPassportError, setOcrPassportError] = useState<string>('');
+  const [autoFilledSources, setAutoFilledSources] = useState<AutoFilledSourceMap>({});
+  const extractedKtpRef = useRef<ExtractedIdentity | null>(null);
+  const extractedPassportRef = useRef<ExtractedIdentity | null>(null);
+  const manuallyEditedRef = useRef<Set<string>>(new Set());
+  const autoFilledSourcesRef = useRef<AutoFilledSourceMap>({});
 
   const [formData, setFormData] = useState({
     name: user?.name || '', 
@@ -60,6 +80,17 @@ export default function Register() {
   const prevStep = () => setStep(s => s - 1);
 
   const handleUpdate = (field: string, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleManualFieldUpdate = (field: string, value: any) => {
+    manuallyEditedRef.current.add(field);
+    if (autoFilledSourcesRef.current[field as keyof AutoFilledSourceMap]) {
+      const nextSources = { ...autoFilledSourcesRef.current };
+      delete nextSources[field as keyof AutoFilledSourceMap];
+      autoFilledSourcesRef.current = nextSources;
+      setAutoFilledSources(nextSources);
+    }
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -121,8 +152,12 @@ export default function Register() {
     return selectedVaccinesList.reduce((sum, v) => sum + (v.price || 0), 0);
   }, [selectedVaccinesList, isBundlingMeningitisPolio]);
 
-  // Comprehensive Step Validation
+  // Comprehensive Step Validation (1: Dokumen -> 2: Biodata -> 3: Vaksin & Jadwal)
   const isStep1Valid = useMemo(() => {
+    return Boolean(formData.ktpFile || formData.ktpUrl);
+  }, [formData.ktpFile, formData.ktpUrl]);
+
+  const isStep2Valid = useMemo(() => {
     return (
       formData.name.trim().length > 0 &&
       formData.nik.trim().length >= 10 &&
@@ -131,10 +166,6 @@ export default function Register() {
       formData.address.trim().length > 0
     );
   }, [formData]);
-
-  const isStep2Valid = useMemo(() => {
-    return Boolean(formData.ktpFile || formData.ktpUrl);
-  }, [formData.ktpFile, formData.ktpUrl]);
 
   const isStep3Valid = useMemo(() => {
     return (
@@ -191,10 +222,80 @@ export default function Register() {
     handleUpdate('selectedDate', val);
   };
 
+  const runDocumentOcr = async (file: File, docType: IdentityDocType) => {
+    const isKtp = docType === 'ktp';
+    if (isKtp) {
+      setIsScanningKtp(true);
+      setOcrKtpError('');
+      setOcrKtpMessage('');
+    } else {
+      setIsScanningPassport(true);
+      setOcrPassportError('');
+      setOcrPassportMessage('');
+    }
+
+    try {
+      const ocrResult = await extractIdentityFromDocument(file, docType);
+      if (!ocrResult.ok || !ocrResult.data) {
+        const msg = ocrResult.error || 'Dokumen belum terbaca otomatis. Silakan lanjut isi biodata manual.';
+        if (isKtp) setOcrKtpError(msg);
+        else setOcrPassportError(msg);
+        return;
+      }
+
+      if (isKtp) {
+        extractedKtpRef.current = ocrResult.data;
+      } else {
+        extractedPassportRef.current = ocrResult.data;
+      }
+
+      const detectedCount = Object.values(ocrResult.data).filter(
+        (v) => typeof v === 'string' && v.trim().length > 0
+      ).length;
+
+      setFormData((prev) => {
+        const merged = mergeIdentityIntoForm(
+          prev,
+          extractedKtpRef.current,
+          extractedPassportRef.current,
+          manuallyEditedRef.current,
+          autoFilledSourcesRef.current
+        );
+        autoFilledSourcesRef.current = merged.autoFilledSources;
+        setAutoFilledSources(merged.autoFilledSources);
+        return merged.updatedForm;
+      });
+
+      if (isKtp) {
+        setOcrKtpMessage(
+          detectedCount > 0
+            ? `${detectedCount} data identitas terbaca otomatis dari KTP`
+            : 'KTP terunggah, silakan periksa biodata di tahap berikutnya'
+        );
+      } else {
+        setOcrPassportMessage(
+          detectedCount > 0
+            ? `${detectedCount} data terbaca dari Passport (Nama diprioritaskan dari Passport)`
+            : 'Passport terunggah, silakan periksa biodata di tahap berikutnya'
+        );
+      }
+    } catch {
+      const fallbackMsg = 'Pembacaan otomatis sedang tidak tersedia. Dokumen tetap tersimpan untuk pengisian manual.';
+      if (isKtp) setOcrKtpError(fallbackMsg);
+      else setOcrPassportError(fallbackMsg);
+    } finally {
+      if (isKtp) setIsScanningKtp(false);
+      else setIsScanningPassport(false);
+    }
+  };
+
   const handleKtpUpload = async (file: File) => {
     handleUpdate('ktpFile', file);
+    const ocrPromise = runDocumentOcr(file, 'ktp');
+
     if (!isSupabaseConfigured) {
       setUploadKtpStatus('Disimpan di sesi lokal');
+      await ocrPromise;
       return;
     }
 
@@ -212,13 +313,17 @@ export default function Register() {
       setUploadKtpStatus('Gagal upload: ' + e.message);
     } finally {
       setIsUploadingKtp(false);
+      await ocrPromise;
     }
   };
 
   const handlePassportUpload = async (file: File) => {
     handleUpdate('passportFile', file);
+    const ocrPromise = runDocumentOcr(file, 'passport');
+
     if (!isSupabaseConfigured) {
       setUploadPassportStatus('Disimpan di sesi lokal');
+      await ocrPromise;
       return;
     }
 
@@ -236,6 +341,7 @@ export default function Register() {
       setUploadPassportStatus('Gagal upload: ' + e.message);
     } finally {
       setIsUploadingPassport(false);
+      await ocrPromise;
     }
   };
 
@@ -314,8 +420,8 @@ export default function Register() {
     }
   };
 
-  // 3-step navigation indicator: 1. Biodata -> 2. Dokumen -> 3. Vaksin & Jadwal
-  const stepLabels = ['Biodata', 'Dokumen', 'Vaksin & Jadwal'];
+  // 3-step navigation indicator: 1. Dokumen -> 2. Biodata -> 3. Vaksin & Jadwal
+  const stepLabels = ['Dokumen', 'Biodata', 'Vaksin & Jadwal'];
 
   const StepIndicator = () => (
     <div className="px-2 mb-6 mt-1">
@@ -355,13 +461,16 @@ export default function Register() {
   );
 
   // Pesan validasi yang sesuai dengan field wajib sebenarnya
-  const step1WarningText = 'Lengkapi field wajib (*): Nama, NIK (min. 10 digit), Tanggal Lahir, No. WhatsApp/HP, dan Alamat.';
-  const step2WarningText = 'Wajib mengunggah dokumen KTP asli sebelum melanjutkan ke pemilihan vaksin.';
+  const step1WarningText = 'Wajib mengunggah dokumen KTP asli sebelum melanjutkan ke tahap biodata pasien.';
+  const step2WarningText = 'Lengkapi field wajib (*): Nama, NIK (min. 10 digit), Tanggal Lahir, No. WhatsApp/HP, dan Alamat.';
   const step3WarningText = formData.selectedVaccines.length === 0
     ? 'Pilih minimal 1 jenis vaksinasi.'
     : !formData.selectedDate
       ? 'Pilih tanggal vaksinasi (Senin - Jumat).'
       : 'Pilih jam layanan vaksinasi (08.00 - 14.00 WIB).';
+
+  const autoFilledCount = Object.keys(autoFilledSources).length;
+  const isScanningAnyDoc = isScanningKtp || isScanningPassport;
 
   const formatDisplayDate = (value: string, pattern = 'd MMM yyyy') => {
     if (!value) return '';
@@ -370,155 +479,79 @@ export default function Register() {
     return format(new Date(y, m - 1, d), pattern, { locale: id });
   };
 
-  // Panel ringkasan + tombol aksi untuk mode desktop (lg ke atas)
-  const renderDesktopSidebar = () => {
-    const action =
+  // Tombol navigasi panah kiri & kanan mengambang di pojok kanan bawah
+  const renderFloatingStepNav = () => {
+    const canGoBack = step > 1 && !isSubmitting;
+    const isNextDisabled =
       step === 1
-        ? { label: 'Lanjut ke Upload Dokumen', onClick: nextStep, disabled: !isStep1Valid, warning: !isStep1Valid ? step1WarningText : '' }
+        ? !isStep1Valid || isScanningAnyDoc
         : step === 2
-          ? { label: 'Lanjut ke Vaksin & Jadwal', onClick: nextStep, disabled: !isStep2Valid, warning: !isStep2Valid ? step2WarningText : '' }
-          : { label: 'Konfirmasi & Selesaikan Booking', onClick: handleCompleteBooking, disabled: !isStep3Valid || isSubmitting, warning: !isStep3Valid ? step3WarningText : '' };
+          ? !isStep2Valid
+          : !isStep3Valid || isSubmitting;
 
-    const subtotal = selectedVaccinesList.reduce((sum, v) => sum + (v.price || 0), 0);
-    const progressPct = Math.round(((step - 1) / 3) * 100 + (step === 1 ? (isStep1Valid ? 33 : 0) : step === 2 ? (isStep2Valid ? 33 : 0) : (isStep3Valid ? 34 : 0)));
+    const nextHint =
+      step === 1
+        ? !isStep1Valid
+          ? step1WarningText
+          : 'Lanjut ke Biodata Pasien'
+        : step === 2
+          ? !isStep2Valid
+            ? step2WarningText
+            : 'Lanjut ke Vaksin & Jadwal'
+          : !isStep3Valid
+            ? step3WarningText
+            : 'Konfirmasi & Selesaikan Booking';
+
+    const handleNextAction = () => {
+      if (isNextDisabled) return;
+      if (step < 3) {
+        nextStep();
+      } else {
+        handleCompleteBooking();
+      }
+    };
 
     return (
-      <aside className="hidden lg:block lg:col-span-4 sticky top-24 space-y-5">
-        {/* Ringkasan */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_10px_35px_-5px_rgba(15,23,42,0.08),0_4px_14px_-2px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="px-6 pt-5 pb-4 border-b border-slate-100">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ringkasan Pendaftaran</p>
-            <div className="flex items-center justify-between mt-1">
-              <h3 className="font-extrabold text-slate-800 text-[15px]">
-                Langkah {step} dari 3 · {stepLabels[step - 1]}
-              </h3>
-              <span className="text-[11px] font-bold text-blue-600">{Math.min(progressPct, 100)}%</span>
-            </div>
-            <div className="mt-3 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(progressPct, 100)}%` }}
-              />
-            </div>
-          </div>
+      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-white/90 backdrop-blur-md p-2 rounded-2xl border border-slate-200/90 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]">
+        <button
+          type="button"
+          onClick={prevStep}
+          disabled={!canGoBack}
+          title={canGoBack ? `Kembali ke ${stepLabels[step - 2]}` : 'Tahap Pertama'}
+          aria-label="Halaman Sebelumnya"
+          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
+            canGoBack
+              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 cursor-pointer'
+              : 'bg-slate-50 text-slate-300 cursor-not-allowed'
+          }`}
+        >
+          <ArrowLeft size={20} strokeWidth={2.5} />
+        </button>
 
-          <div className="px-6 py-3">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider pt-1 pb-1">Data Pasien</p>
-            <SummaryRow label="Nama" value={formData.name} />
-            <SummaryRow label="NIK" value={formData.nik} mono />
-            <SummaryRow label="Tanggal Lahir" value={formatDisplayDate(formData.dob)} />
-            <SummaryRow label="No. WhatsApp" value={formData.handphone} mono />
-            <SummaryRow label="Negara Tujuan" value={formData.targetCountry} />
-
-            {step >= 2 && (
-              <>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider pt-4 pb-1">Dokumen</p>
-                <SummaryRow label="KTP" value={formData.ktpFile || formData.ktpUrl ? '✓ Terunggah' : ''} />
-                <SummaryRow label="Passport" value={formData.passportFile || formData.passportUrl ? '✓ Terunggah' : ''} />
-              </>
-            )}
-
-            {step >= 3 && (
-              <>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider pt-4 pb-1">Vaksin & Jadwal</p>
-                <SummaryRow label="Vaksin" value={selectedVaccinesList.map(v => v.name).join(', ')} />
-                <SummaryRow label="Tanggal" value={formatDisplayDate(formData.selectedDate, 'EEEE, d MMM yyyy')} />
-                <SummaryRow label="Jam" value={formData.selectedTime} />
-                <SummaryRow label="Dokter" value={formData.doctor_code === 'D00179' ? 'dr. Chrysman Andreria Hatulely' : 'dr. M. Arifin Ramadhani'} />
-              </>
-            )}
-          </div>
-
-          {step >= 3 && (
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100">
-              {isBundlingMeningitisPolio && (
-                <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 mb-1.5">
-                  <span className="flex items-center gap-1"><Sparkles size={12} /> Paket Bundling Aktif</span>
-                  <span className="line-through text-slate-400 font-medium">Rp{subtotal.toLocaleString('id-ID')}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-slate-600">Total Biaya</span>
-                <span className="text-xl font-black text-blue-700">Rp{totalVaccinePrice.toLocaleString('id-ID')}</span>
-              </div>
-            </div>
+        <button
+          type="button"
+          onClick={handleNextAction}
+          disabled={isNextDisabled}
+          title={nextHint}
+          aria-label={step === 3 ? 'Konfirmasi & Selesaikan Booking' : 'Halaman Selanjutnya'}
+          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
+            isNextDisabled
+              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-[0_6px_18px_rgba(37,99,235,0.35)] active:scale-95 cursor-pointer'
+          }`}
+        >
+          {(step === 1 && isScanningAnyDoc) || (step === 3 && isSubmitting) ? (
+            <Loader2 size={20} className="animate-spin" />
+          ) : (
+            <ArrowRight size={20} strokeWidth={2.5} />
           )}
-        </div>
-
-        {/* Aksi */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_10px_35px_-5px_rgba(15,23,42,0.08),0_4px_14px_-2px_rgba(15,23,42,0.04)] p-5 space-y-3">
-          {action.warning && (
-            <div className="text-[12px] text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200 flex items-start gap-2 leading-snug">
-              <AlertCircle size={15} className="shrink-0 text-amber-600 mt-0.5" />
-              <span>{action.warning}</span>
-            </div>
-          )}
-          <Button onClick={action.onClick} disabled={action.disabled}>
-            {step === 3 && isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <Loader2 size={18} className="animate-spin" /> Menyimpan...
-              </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                {action.label}
-                <ArrowRight size={17} />
-              </span>
-            )}
-          </Button>
-          {step > 1 && (
-            <button
-              type="button"
-              onClick={prevStep}
-              className="w-full h-11 rounded-xl border border-slate-200 text-slate-600 text-[13px] font-bold hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <ChevronLeft size={16} />
-              Kembali ke {stepLabels[step - 2]}
-            </button>
-          )}
-        </div>
-
-        <p className="text-[11px] text-slate-400 font-medium text-center px-4 leading-relaxed">
-          Layanan Poli Vaksinasi Internasional RSUD Al-Mulk · Senin–Jumat, 08.00–14.00 WIB
-        </p>
-      </aside>
+        </button>
+      </div>
     );
   };
 
   return (
     <div className="pb-safe flex flex-col relative w-full h-full font-sans">
-      {/* Header Card (Rounded & Elevated) */}
-      <div className={`mx-auto w-full px-4 sm:px-6 pt-1 ${step < 4 ? 'max-w-3xl lg:max-w-6xl' : 'max-w-3xl'}`}>
-        <div className="bg-white rounded-2xl sm:rounded-3xl px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 border border-slate-200/80 shadow-[0_10px_30px_-5px_rgba(15,23,42,0.07),0_4px_12px_-2px_rgba(15,23,42,0.04)]">
-          {step < 4 ? (
-            <button 
-              onClick={step === 1 ? () => navigate(-1) : prevStep} 
-              title="Kembali"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex items-center justify-center border border-slate-200/90 hover:border-blue-200 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer"
-            >
-              <ChevronLeft size={21} strokeWidth={2.5} />
-            </button>
-          ) : <div className="w-10 sm:w-11 shrink-0"></div>}
-          
-          <div className="flex-1 text-center min-w-0">
-            <h1 className="font-extrabold text-[17px] sm:text-[19px] text-slate-800 tracking-tight leading-tight">
-              {step === 1 ? 'Tahap 1: Biodata Pasien' : 
-               step === 2 ? 'Tahap 2: Upload Dokumen' : 
-               step === 3 ? 'Tahap 3: Vaksin & Jadwal' : 
-               'Booking Berhasil!'}
-            </h1>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-widest mt-0.5 truncate">
-              SIVAKSIN • UOBK RSUD AL-MULK KOTA SUKABUMI
-            </p>
-          </div>
-
-          {step < 4 ? (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50/80 border border-blue-100 text-blue-700 text-[11px] font-extrabold shrink-0">
-              <span>Langkah {step}/3</span>
-            </div>
-          ) : null}
-          {step < 4 && <div className="w-10 sm:hidden shrink-0"></div>}
-        </div>
-      </div>
 
       {/* Main Container */}
       <div className={`p-4 sm:p-6 lg:py-7 flex-1 flex flex-col relative z-20 mx-auto w-full ${step < 4 ? 'max-w-3xl lg:max-w-6xl' : 'max-w-3xl'}`}>
@@ -528,16 +561,192 @@ export default function Register() {
           </div>
         )}
 
-        <div className={step < 4 ? 'flex-1 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start' : 'flex-1 flex flex-col'}>
-        <div className={step < 4 ? 'flex-1 flex flex-col lg:col-span-8 min-w-0' : 'flex-1 flex flex-col'}>
+        <div className="flex-1 flex flex-col pb-20">
+        <div className="flex-1 flex flex-col min-w-0">
         <AnimatePresence mode="wait">
-          {/* TAHAP 1: BIODATA PASIEN */}
+          {/* TAHAP 1: UPLOAD DOKUMEN (KTP & PASSPORT) + PEMBACAAN OTOMATIS */}
           {step === 1 && (
             <motion.div 
               key="step1" 
               initial={{ opacity: 0, y: 8 }} 
               animate={{ opacity: 1, y: 0 }} 
               exit={{ opacity: 0, y: -8 }} 
+              className="flex-1 flex flex-col gap-5"
+            >
+              <div className="bg-white p-6 lg:p-8 rounded-[28px] lg:rounded-3xl shadow-[0_10px_35px_-5px_rgba(15,23,42,0.08),0_4px_14px_-2px_rgba(15,23,42,0.04)] border border-slate-200/80 space-y-5 lg:space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {/* Upload KTP */}
+                  <div className="space-y-2 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 pl-1 min-h-[22px]">
+                      <label className="text-[13px] font-extrabold text-slate-800 flex items-center gap-1 whitespace-nowrap">
+                        <span>Upload KTP</span>
+                        <span className="text-red-500">*</span>
+                      </label>
+                      {formData.ktpFile && !isScanningKtp && (
+                        <button
+                          type="button"
+                          onClick={() => formData.ktpFile && runDocumentOcr(formData.ktpFile, 'ktp')}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          <RefreshCw size={12} />
+                          <span>Baca Ulang</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <label className={`border-2 border-dashed rounded-[20px] p-6 lg:min-h-[215px] flex flex-col items-center justify-center text-slate-500 transition-all cursor-pointer relative overflow-hidden group ${
+                      isScanningKtp
+                        ? 'border-blue-400 bg-blue-50/60'
+                        : formData.ktpFile || formData.ktpUrl
+                          ? 'border-emerald-300 bg-emerald-50/30 hover:border-emerald-400'
+                          : 'border-slate-200 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-300'
+                    }`}>
+                      <input 
+                        type="file" 
+                        accept="image/jpeg,image/png,image/webp,.pdf" 
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" 
+                        disabled={isUploadingKtp || isScanningKtp}
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handleKtpUpload(e.target.files[0]);
+                          }
+                        }} 
+                      />
+                      {isScanningKtp ? (
+                        <div className="text-center relative z-0 flex flex-col items-center py-2">
+                          <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
+                          <span className="text-[13px] font-extrabold text-slate-800">Membaca data KTP...</span>
+                          <span className="text-[11px] font-medium text-slate-500 mt-0.5">Mengisi Nama, NIK, TTL & Alamat otomatis</span>
+                        </div>
+                      ) : isUploadingKtp ? (
+                        <div className="text-center relative z-0 flex flex-col items-center py-2">
+                          <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
+                          <span className="text-[13px] font-bold text-slate-700">Mengunggah KTP ke Cloud...</span>
+                        </div>
+                      ) : formData.ktpFile || formData.ktpUrl ? (
+                        <div className="text-center relative z-0 flex flex-col items-center">
+                          <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-xs border border-emerald-200">
+                            <CheckCircle2 size={24} />
+                          </div>
+                          <span className="text-[13px] font-bold text-slate-800 block truncate max-w-[230px] bg-white px-3 py-1 rounded-lg border border-slate-100">
+                            {formData.ktpFile?.name || 'KTP Tersimpan'}
+                          </span>
+                          <span className="text-[11px] font-bold text-emerald-600 mt-1.5 inline-block">
+                            ✓ {ocrKtpMessage || uploadKtpStatus || 'KTP Siap Diverifikasi'}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-medium mt-1">Klik untuk mengganti file KTP</span>
+                        </div>
+                      ) : (
+                        <div className="relative z-0 flex flex-col items-center text-center">
+                          <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2.5 text-blue-500 group-hover:scale-105 transition-all">
+                            <UploadCloud size={28} />
+                          </div>
+                          <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload KTP</span>
+                          <span className="text-[11px] font-medium text-slate-400">Format JPG, PNG, WEBP, atau PDF (Maks. 8MB)</span>
+                        </div>
+                      )}
+                    </label>
+
+                    {ocrKtpError && (
+                      <div className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200 flex items-start gap-2 leading-snug">
+                        <AlertCircle size={14} className="shrink-0 text-amber-600 mt-0.5" />
+                        <span>{ocrKtpError}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Upload Passport */}
+                  <div className="space-y-2 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 pl-1 min-h-[22px]">
+                      <label className="text-[13px] font-extrabold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+                        <span>Upload Passport</span>
+                        <span className="text-slate-400 font-medium text-[11px]">(Opsional)</span>
+                      </label>
+                      {formData.passportFile && !isScanningPassport && (
+                        <button
+                          type="button"
+                          onClick={() => formData.passportFile && runDocumentOcr(formData.passportFile, 'passport')}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          <RefreshCw size={12} />
+                          <span>Baca Ulang</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <label className={`border-2 border-dashed rounded-[20px] p-6 lg:min-h-[215px] flex flex-col items-center justify-center text-slate-500 transition-all cursor-pointer relative overflow-hidden group ${
+                      isScanningPassport
+                        ? 'border-blue-400 bg-blue-50/60'
+                        : formData.passportFile || formData.passportUrl
+                          ? 'border-emerald-300 bg-emerald-50/30 hover:border-emerald-400'
+                          : 'border-slate-200 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-300'
+                    }`}>
+                      <input 
+                        type="file" 
+                        accept="image/jpeg,image/png,image/webp,.pdf" 
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" 
+                        disabled={isUploadingPassport || isScanningPassport}
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handlePassportUpload(e.target.files[0]);
+                          }
+                        }} 
+                      />
+                      {isScanningPassport ? (
+                        <div className="text-center relative z-0 flex flex-col items-center py-2">
+                          <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
+                          <span className="text-[13px] font-extrabold text-slate-800">Membaca data Passport...</span>
+                          <span className="text-[11px] font-medium text-slate-500 mt-0.5">Memprioritaskan Nama & Nomor Passport</span>
+                        </div>
+                      ) : isUploadingPassport ? (
+                        <div className="text-center relative z-0 flex flex-col items-center py-2">
+                          <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
+                          <span className="text-[13px] font-bold text-slate-700">Mengunggah Passport...</span>
+                        </div>
+                      ) : formData.passportFile || formData.passportUrl ? (
+                        <div className="text-center relative z-0 flex flex-col items-center">
+                          <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-xs border border-emerald-200">
+                            <CheckCircle2 size={24} />
+                          </div>
+                          <span className="text-[13px] font-bold text-slate-800 block truncate max-w-[230px] bg-white px-3 py-1 rounded-lg border border-slate-100">
+                            {formData.passportFile?.name || 'Passport Tersimpan'}
+                          </span>
+                          <span className="text-[11px] font-bold text-emerald-600 mt-1.5 inline-block">
+                            ✓ {ocrPassportMessage || uploadPassportStatus || 'Passport Diunggah'}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-medium mt-1">Klik untuk mengganti file Passport</span>
+                        </div>
+                      ) : (
+                        <div className="relative z-0 flex flex-col items-center text-center">
+                          <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2.5 text-slate-400 group-hover:text-blue-500 transition-all">
+                            <UploadCloud size={28} />
+                          </div>
+                          <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload Passport</span>
+                          <span className="text-[11px] font-medium text-slate-400">Halaman biodata passport yang masih berlaku</span>
+                        </div>
+                      )}
+                    </label>
+
+                    {ocrPassportError && (
+                      <div className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200 flex items-start gap-2 leading-snug">
+                        <AlertCircle size={14} className="shrink-0 text-amber-600 mt-0.5" />
+                        <span>{ocrPassportError}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+            </motion.div>
+          )}
+
+          {/* TAHAP 2: BIODATA PASIEN */}
+          {step === 2 && (
+            <motion.div 
+              key="step2" 
+              initial={{ opacity: 0, x: 15 }} 
+              animate={{ opacity: 1, x: 0 }} 
+              exit={{ opacity: 0, x: -15 }} 
               className="flex-1 flex flex-col gap-5"
             >
               <div className="bg-white p-6 lg:p-8 rounded-[28px] lg:rounded-3xl shadow-[0_10px_35px_-5px_rgba(15,23,42,0.08),0_4px_14px_-2px_rgba(15,23,42,0.04)] border border-slate-200/80 space-y-5 lg:space-y-6">
@@ -552,25 +761,29 @@ export default function Register() {
                     icon={<User size={18}/>} 
                     label="Nama Sesuai KTP/Passport" 
                     value={formData.name} 
-                    onChange={(v) => handleUpdate('name', v)} 
+                    onChange={(v) => handleManualFieldUpdate('name', v)} 
                     placeholder="Contoh: Muhammad Fikri" 
+                    sourceTag={autoFilledSources.name}
                     required 
                   />
                   <Input 
                     icon={<CreditCard size={18}/>} 
                     label="Nomor Induk Kependudukan (NIK)" 
-                    type="number" 
+                    type="text"
+                    inputMode="numeric"
                     value={formData.nik} 
-                    onChange={(v) => handleUpdate('nik', v)} 
+                    onChange={(v) => handleManualFieldUpdate('nik', v.replace(/\D/g, '').slice(0, 16))} 
                     placeholder="16 Digit NIK KTP" 
+                    sourceTag={autoFilledSources.nik}
                     required 
                   />
                   <Input 
                     icon={<FileText size={18}/>} 
                     label="Nomor Passport" 
                     value={formData.passport} 
-                    onChange={(v) => handleUpdate('passport', v)} 
+                    onChange={(v) => handleManualFieldUpdate('passport', v.toUpperCase())} 
                     placeholder="Contoh: X1234567 (Opsional jika non-perjalanan)" 
+                    sourceTag={autoFilledSources.passport}
                   />
                   <Input 
                     icon={<Hash size={18}/>} 
@@ -583,14 +796,15 @@ export default function Register() {
                     icon={<MapPin size={18}/>} 
                     label="Tempat Lahir" 
                     value={formData.pob} 
-                    onChange={(v) => handleUpdate('pob', v)} 
+                    onChange={(v) => handleManualFieldUpdate('pob', v)} 
                     placeholder="Contoh: Sukabumi" 
+                    sourceTag={autoFilledSources.pob}
                     required 
                   />
                   
                   {/* Tanggal Lahir (Calendar Picker) */}
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between">
+                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5">
                         <span>Tanggal Lahir</span>
                         <span className="text-red-500">*</span>
@@ -604,7 +818,7 @@ export default function Register() {
                       <input 
                         type="date" 
                         value={formData.dob} 
-                        onChange={(e) => handleUpdate('dob', e.target.value)}
+                        onChange={(e) => handleManualFieldUpdate('dob', e.target.value)}
                         className="w-full h-[54px] lg:h-12 bg-white border border-slate-200 rounded-[16px] lg:rounded-xl pl-12 pr-4 text-[14px] font-bold text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
                         required
                       />
@@ -613,13 +827,15 @@ export default function Register() {
 
                   {/* Jenis Kelamin */}
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center gap-1">
-                      <span>Jenis Kelamin</span>
-                      <span className="text-red-500">*</span>
+                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1">
+                        <span>Jenis Kelamin</span>
+                        <span className="text-red-500">*</span>
+                      </span>
                     </label>
                     <select
                       value={formData.gender}
-                      onChange={(e) => handleUpdate('gender', e.target.value)}
+                      onChange={(e) => handleManualFieldUpdate('gender', e.target.value)}
                       className="w-full h-[54px] lg:h-12 bg-white border border-slate-200 rounded-[16px] lg:rounded-xl px-4 text-[14px] font-bold text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
                     >
                       <option value="Laki-laki">Laki-laki</option>
@@ -631,18 +847,12 @@ export default function Register() {
                     icon={<Briefcase size={18}/>} 
                     label="Pekerjaan" 
                     value={formData.occupation} 
-                    onChange={(v) => handleUpdate('occupation', v)} 
+                    onChange={(v) => handleManualFieldUpdate('occupation', v)} 
                     placeholder="Contoh: Karyawan Swasta / Wiraswasta" 
+                    sourceTag={autoFilledSources.occupation}
                     required 
                   />
                 </div>
-
-                <SectionHeader
-                  icon={<Phone size={18} />}
-                  title="Kontak & Alamat"
-                  subtitle="Digunakan untuk konfirmasi jadwal dan pengiriman informasi sertifikat."
-                  divider
-                />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-x-5 lg:gap-y-4">
                   <Input 
@@ -668,16 +878,10 @@ export default function Register() {
                   icon={<MapPin size={18}/>} 
                   label="Alamat Lengkap Sesuai KTP" 
                   value={formData.address} 
-                  onChange={(v) => handleUpdate('address', v)} 
+                  onChange={(v) => handleManualFieldUpdate('address', v)} 
                   placeholder="Jl. Pelabuhan II No. XX, Kota Sukabumi" 
+                  sourceTag={autoFilledSources.address}
                   required 
-                />
-
-                <SectionHeader
-                  icon={<Plane size={18} />}
-                  title="Rencana Perjalanan"
-                  subtitle="Opsional — isi jika vaksinasi untuk keperluan perjalanan internasional."
-                  divider
                 />
 
                 <div className="space-y-4">
@@ -715,12 +919,12 @@ export default function Register() {
 
                   {/* 1. Tanggal Keberangkatan (Date picker kalender - Opsional jika bepergian) */}
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
+                    <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap">
                         <span>Tanggal Keberangkatan</span>
-                        <span className="text-[11px] font-medium text-slate-400">(Opsional jika bepergian)</span>
+                        <span className="text-[11px] font-medium text-slate-400">(Opsional)</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-blue-600">Pilih dari Kalender</span>
+                      <span className="text-[11px] font-semibold text-blue-600 whitespace-nowrap">Pilih Kalender</span>
                     </label>
                     <div className="relative">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-600 pointer-events-none">
@@ -762,163 +966,6 @@ export default function Register() {
                     />
                   </div>
                 </div>
-              </div>
-
-              {/* Step 1 Next Button (Mobile only — desktop uses sidebar) */}
-              <div className="lg:hidden sticky bottom-4 mt-2 bg-white/90 backdrop-blur-md p-3.5 rounded-2xl border border-slate-200/80 shadow-md space-y-2">
-                {!isStep1Valid && (
-                  <div className="text-[11px] text-amber-800 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200 flex items-center gap-2">
-                    <AlertCircle size={15} className="shrink-0 text-amber-600" />
-                    <span>{step1WarningText}</span>
-                  </div>
-                )}
-                <Button 
-                  onClick={nextStep} 
-                  disabled={!isStep1Valid}
-                >
-                  Lanjut ke Upload Dokumen
-                </Button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* TAHAP 2: DOKUMEN (KTP & PASSPORT) */}
-          {step === 2 && (
-            <motion.div 
-              key="step2" 
-              initial={{ opacity: 0, x: 15 }} 
-              animate={{ opacity: 1, x: 0 }} 
-              exit={{ opacity: 0, x: -15 }} 
-              className="flex-1 flex flex-col gap-5"
-            >
-              <div className="bg-white p-6 lg:p-8 rounded-[28px] lg:rounded-3xl shadow-[0_10px_35px_-5px_rgba(15,23,42,0.08),0_4px_14px_-2px_rgba(15,23,42,0.04)] border border-slate-200/80 space-y-5 lg:space-y-6">
-                <SectionHeader
-                  icon={<FileText size={18} />}
-                  title="Upload Dokumen Persyaratan"
-                  subtitle="Unggah KTP asli (wajib) dan Passport (dianjurkan) untuk proses verifikasi sertifikat internasional."
-                />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* Upload KTP */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between pl-1">
-                    <label className="text-[13px] font-extrabold text-slate-800 flex items-center gap-1.5">
-                      <span>Upload Dokumen KTP</span>
-                      <span className="text-red-500">*</span>
-                    </label>
-                    {uploadKtpStatus && (
-                      <span className="text-[11px] font-semibold text-blue-600">
-                        {uploadKtpStatus}
-                      </span>
-                    )}
-                  </div>
-                  <label className="border-2 border-dashed border-slate-200 rounded-[20px] p-6 lg:min-h-[210px] flex flex-col items-center justify-center text-slate-500 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-300 transition-all cursor-pointer relative overflow-hidden group">
-                    <input 
-                      type="file" 
-                      accept="image/*,.pdf" 
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" 
-                      disabled={isUploadingKtp}
-                      onChange={(e) => {
-                        if(e.target.files && e.target.files[0]) {
-                          handleKtpUpload(e.target.files[0]);
-                        }
-                      }} 
-                    />
-                    {isUploadingKtp ? (
-                      <div className="text-center relative z-0 flex flex-col items-center py-2">
-                        <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
-                        <span className="text-[13px] font-bold text-slate-700">Mengunggah KTP ke Cloud...</span>
-                      </div>
-                    ) : formData.ktpFile ? (
-                       <div className="text-center relative z-0">
-                         <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-xs border border-emerald-200">
-                           <CheckCircle2 size={24} />
-                         </div>
-                         <span className="text-[13px] font-bold text-slate-800 block truncate max-w-[240px] bg-white px-3 py-1 rounded-lg border border-slate-100">
-                           {formData.ktpFile.name}
-                         </span>
-                         <span className="text-[11px] font-bold text-emerald-600 mt-1 inline-block">✓ KTP Siap Diverifikasi</span>
-                       </div>
-                    ) : (
-                      <div className="relative z-0 flex flex-col items-center">
-                        <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2 text-blue-500 group-hover:scale-105 transition-all">
-                          <UploadCloud size={28} />
-                        </div>
-                        <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload KTP</span>
-                        <span className="text-[11px] font-medium text-slate-400">Format JPG, PNG, atau PDF (Max 5MB)</span>
-                      </div>
-                    )}
-                  </label>
-                </div>
-
-                {/* Upload Passport */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between pl-1">
-                    <label className="text-[13px] font-extrabold text-slate-800 flex items-center gap-1.5">
-                      <span>Upload Dokumen Passport</span>
-                      <span className="text-slate-400 font-medium text-[11px]">(Opsional / Dianjurkan)</span>
-                    </label>
-                    {uploadPassportStatus && (
-                      <span className="text-[11px] font-semibold text-blue-600">
-                        {uploadPassportStatus}
-                      </span>
-                    )}
-                  </div>
-                  <label className="border-2 border-dashed border-slate-200 rounded-[20px] p-6 lg:min-h-[210px] flex flex-col items-center justify-center text-slate-500 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-300 transition-all cursor-pointer relative overflow-hidden group">
-                    <input 
-                      type="file" 
-                      accept="image/*,.pdf" 
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" 
-                      disabled={isUploadingPassport}
-                      onChange={(e) => {
-                        if(e.target.files && e.target.files[0]) {
-                          handlePassportUpload(e.target.files[0]);
-                        }
-                      }} 
-                    />
-                    {isUploadingPassport ? (
-                      <div className="text-center relative z-0 flex flex-col items-center py-2">
-                        <Loader2 size={32} className="animate-spin text-blue-600 mb-2" />
-                        <span className="text-[13px] font-bold text-slate-700">Mengunggah Passport...</span>
-                      </div>
-                    ) : formData.passportFile ? (
-                       <div className="text-center relative z-0">
-                         <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2 shadow-xs border border-emerald-200">
-                           <CheckCircle2 size={24} />
-                         </div>
-                         <span className="text-[13px] font-bold text-slate-800 block truncate max-w-[240px] bg-white px-3 py-1 rounded-lg border border-slate-100">
-                           {formData.passportFile.name}
-                         </span>
-                         <span className="text-[11px] font-bold text-emerald-600 mt-1 inline-block">✓ Passport Diunggah</span>
-                       </div>
-                    ) : (
-                      <div className="relative z-0 flex flex-col items-center">
-                        <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2 text-slate-400 group-hover:text-blue-500 transition-all">
-                          <UploadCloud size={28} />
-                        </div>
-                        <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload Passport</span>
-                        <span className="text-[11px] font-medium text-slate-400">Halaman identitas passport yang masih berlaku</span>
-                      </div>
-                    )}
-                  </label>
-                </div>
-                </div>
-              </div>
-
-              {/* Step 2 Buttons (Mobile only) */}
-              <div className="lg:hidden sticky bottom-4 mt-auto bg-white/90 backdrop-blur-md p-3.5 rounded-2xl border border-slate-200/80 shadow-md space-y-2">
-                {!isStep2Valid && (
-                  <div className="text-[11px] text-amber-800 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200 flex items-center gap-2">
-                    <AlertCircle size={15} className="shrink-0 text-amber-600" />
-                    <span>Wajib mengunggah dokumen KTP asli sebelum melanjutkan ke pemilihan vaksin.</span>
-                  </div>
-                )}
-                <Button 
-                  onClick={nextStep}
-                  disabled={!isStep2Valid}
-                >
-                  Lanjut ke Pemilihan Vaksin & Jadwal
-                </Button>
               </div>
             </motion.div>
           )}
@@ -1173,8 +1220,8 @@ export default function Register() {
                 </div>
               </div>
 
-              {/* Ringkasan & Konfirmasi Langsung (Mobile only — desktop uses sidebar) */}
-              <div className="lg:hidden bg-gradient-to-br from-slate-900 to-blue-950 text-white p-5 rounded-[28px] shadow-lg space-y-3">
+              {/* Ringkasan Total Biaya */}
+              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white p-5 rounded-[28px] shadow-lg space-y-3">
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-300">Total Biaya ({formData.selectedVaccines.length} Vaksin):</span>
                   <div className="text-right">
@@ -1205,34 +1252,6 @@ export default function Register() {
                     {formData.selectedDate || 'Belum dipilih'} {formData.selectedTime ? `• ${formData.selectedTime}` : ''}
                   </span>
                 </div>
-              </div>
-
-              {/* Tombol Konfirmasi & Selesaikan Booking (Mobile only) */}
-              <div className="lg:hidden sticky bottom-4 mt-auto bg-white/90 backdrop-blur-md p-3.5 rounded-2xl border border-slate-200/80 shadow-md space-y-2">
-                {!isStep3Valid && (
-                  <div className="text-[11px] text-amber-800 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200 flex items-center gap-2">
-                    <AlertCircle size={15} className="shrink-0 text-amber-600" />
-                    <span>
-                      {formData.selectedVaccines.length === 0 
-                        ? 'Pilih minimal 1 jenis vaksinasi.' 
-                        : !formData.selectedDate 
-                          ? 'Pilih tanggal vaksinasi (Senin - Jumat).' 
-                          : 'Pilih jam layanan vaksinasi (08.00 - 14.00 WIB).'}
-                    </span>
-                  </div>
-                )}
-                <Button 
-                  onClick={handleCompleteBooking} 
-                  disabled={!isStep3Valid || isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <span className="flex items-center gap-2">
-                      <Loader2 size={18} className="animate-spin" /> Menyimpan Booking ke Supabase...
-                    </span>
-                  ) : (
-                    'Konfirmasi & Selesaikan Booking'
-                  )}
-                </Button>
               </div>
             </motion.div>
           )}
@@ -1291,7 +1310,7 @@ export default function Register() {
         </AnimatePresence>
         </div>
 
-        {step < 4 && renderDesktopSidebar()}
+        {step < 4 && renderFloatingStepNav()}
         </div>
       </div>
     </div>
@@ -1345,23 +1364,29 @@ function Input({
   value, 
   onChange, 
   type = "text", 
+  inputMode,
   icon, 
   placeholder,
+  sourceTag,
   required = false
 }: { 
   label: string, 
   value: string, 
   onChange: (val: string) => void, 
   type?: string, 
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'],
   icon?: React.ReactNode, 
   placeholder?: string,
+  sourceTag?: IdentityDocType,
   required?: boolean
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center gap-1">
-        <span>{label}</span>
-        {required && <span className="text-red-500">*</span>}
+      <label className="text-[13px] font-bold text-slate-700 pl-1 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1">
+          <span>{label}</span>
+          {required && <span className="text-red-500">*</span>}
+        </span>
       </label>
       <div className="relative group">
         {icon && (
@@ -1371,6 +1396,7 @@ function Input({
         )}
         <input 
           type={type} 
+          inputMode={inputMode}
           value={value} 
           onChange={(e) => onChange(e.target.value)}
           className={`w-full h-[54px] lg:h-12 bg-white border border-slate-200 rounded-[16px] lg:rounded-xl text-[14px] font-bold text-slate-800 placeholder:text-slate-400/80 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all hover:border-slate-300 ${icon ? 'pl-[3.25rem] pr-4' : 'px-4'}`}

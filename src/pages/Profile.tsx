@@ -2376,7 +2376,7 @@ export default function Profile() {
       <div className="px-4 sm:px-6 space-y-6 relative z-10 max-w-3xl mx-auto w-full">
         
         {/* User Card with Quick Avatar Upload */}
-        <div className="rounded-3xl p-6 shadow-sm border border-slate-200 bg-white flex flex-col sm:flex-row items-center sm:items-start gap-5 relative overflow-hidden">
+        <div className="rounded-3xl p-6 shadow-sm border border-slate-200 bg-white flex flex-col sm:flex-row items-center gap-5 relative overflow-hidden">
           
           {/* Avatar Container with Camera Badge & Hover Effect */}
           <div className="relative shrink-0 group">
@@ -2393,12 +2393,12 @@ export default function Profile() {
 
               {/* Uploading overlay or hover indicator */}
               {isUploadingAvatar ? (
-                <div className="absolute inset-0 bg-blue-900/70 flex flex-col items-center justify-center text-white text-[10px] font-bold gap-1">
+                <div className="absolute inset-0 bg-blue-900/75 flex flex-col items-center justify-center text-white text-[10px] font-bold gap-1">
                   <Loader2 size={22} className="animate-spin text-white" />
-                  <span>Cloud...</span>
+                  <span>Mengunggah...</span>
                 </div>
               ) : (
-                <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-bold">
+                <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-bold gap-0.5">
                   <Camera size={18} />
                   <span>Ubah</span>
                 </div>
@@ -2410,6 +2410,7 @@ export default function Profile() {
               type="button"
               onClick={() => !isUploadingAvatar && quickAvatarInputRef.current?.click()}
               disabled={isUploadingAvatar}
+              aria-label="Pilih dan Unggah Foto Profil"
               className="absolute -bottom-1 -right-1 w-7 h-7 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-md border-2 border-white cursor-pointer active:scale-95 transition-all"
               title="Pilih dan Unggah Foto Profil"
             >
@@ -2422,42 +2423,12 @@ export default function Profile() {
             <h2 className="text-xl font-black text-slate-900 truncate">
               {user?.name || user?.full_name || 'Pengguna RSUD Al-Mulk'}
             </h2>
-            <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
+            <p className="text-xs text-slate-500 font-medium truncate mt-1">
               {user?.email || 'pasien@sivaksin.id'}
             </p>
-            
-            <div className="mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-black rounded-lg uppercase tracking-wider border border-blue-200">
-                {role === 'admin' ? 'Administrator' : 'Pasien Terdaftar'}
-              </span>
-              <span className={`px-2.5 py-0.5 text-[10px] font-bold rounded-lg flex items-center gap-1 border ${
-                isSupabaseOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}>
-                <Cloud size={10} /> {isSupabaseOnline ? 'Supabase Terhubung' : 'Lokal'}
-              </span>
-            </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-              <button
-                type="button"
-                onClick={() => !isUploadingAvatar && quickAvatarInputRef.current?.click()}
-                disabled={isUploadingAvatar}
-                className="text-xs text-blue-600 hover:text-blue-800 font-bold underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-              >
-                {isUploadingAvatar ? (
-                  <>
-                    <Loader2 size={13} className="animate-spin" />
-                    <span>Sedang Menyimpan ke Supabase...</span>
-                  </>
-                ) : (
-                  <>
-                    <UploadCloud size={13} />
-                    <span>+ Tambah / Upload Foto Profil Baru</span>
-                  </>
-                )}
-              </button>
-
-              {currentAvatar && !isUploadingAvatar && (
+            {currentAvatar && !isUploadingAvatar && (
+              <div className="mt-2.5 flex items-center justify-center sm:justify-start">
                 <button
                   type="button"
                   onClick={handleRemoveAvatar}
@@ -2465,8 +2436,8 @@ export default function Profile() {
                 >
                   Hapus Foto
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
 
