@@ -103,21 +103,21 @@ export default function InformedConsent() {
     const origPadding = targetDoc.style.padding;
 
     try {
-      // Capture content box tightly at 700px width (mapped cleanly into 165mm inside 25mm F4 margins)
+      // Capture content box cleanly at 700px width (mapped cleanly into 165mm inside 25mm F4 margins)
       const captureWidth = 700;
       targetDoc.style.boxShadow = 'none';
       targetDoc.style.border = 'none';
       targetDoc.style.width = `${captureWidth}px`;
       targetDoc.style.maxWidth = `${captureWidth}px`;
       targetDoc.style.minHeight = 'auto';
-      targetDoc.style.padding = '0px';
+      targetDoc.style.padding = '4px 0px 20px 0px';
 
       const docName = activeDoc === 'permohonan' ? 'Permohonan'
                     : activeDoc === 'consent' ? 'Informed_Consent'
                     : 'Skrining';
       const patientName = selectedBooking?.patient?.name?.replace(/ /g, '_') || 'Pasien';
 
-      // Ultra-sharp lossless rendering with color & input sanitization
+      // Ultra-sharp lossless rendering with color, logo size, dotted underline & input sanitization
       const canvas = await renderHtmlToCanvas(targetDoc, {
         scale: 3, // High quality 300+ DPI
         useCORS: true,
@@ -127,25 +127,63 @@ export default function InformedConsent() {
         windowWidth: 1200,
         onclone: (clonedDoc, clonedEl) => {
           const root = clonedEl || clonedDoc.body;
-          if (root) {
-            root.style.backgroundColor = '#ffffff';
-            root.style.color = '#000000';
-            // Replace <input> controls in cloned document with crisp text spans
-            root.querySelectorAll('input[type="text"]').forEach((inp) => {
-              const inputEl = inp as HTMLInputElement;
-              const span = clonedDoc.createElement('span');
-              span.textContent = inputEl.value || '';
-              span.style.cssText = inputEl.style.cssText;
-              span.style.display = 'inline-block';
-              span.style.width = inputEl.style.width || '100%';
-              span.style.minHeight = '16px';
-              span.style.color = '#000000';
-              span.style.backgroundColor = 'transparent';
-              span.style.fontSize = '10.5px';
-              span.style.lineHeight = '1.35';
-              inputEl.replaceWith(span);
-            });
-          }
+          if (!root) return;
+
+          root.style.backgroundColor = '#ffffff';
+          root.style.color = '#000000';
+
+          // Lock logo dimensions explicitly so images never expand to naturalWidth (e.g. 1200px)
+          root.querySelectorAll('img[data-doc-logo="true"]').forEach((img) => {
+            const imgEl = img as HTMLImageElement;
+            imgEl.style.width = '80px';
+            imgEl.style.height = '96px';
+            imgEl.style.maxWidth = '80px';
+            imgEl.style.maxHeight = '96px';
+            imgEl.style.objectFit = 'contain';
+            imgEl.style.display = 'block';
+          });
+
+          // Raise text slightly above dotted bottom borders so html2canvas doesn't touch the dots
+          root.querySelectorAll('div').forEach((divEl) => {
+            const el = divEl as HTMLElement;
+            if (el.style.borderBottom && el.style.borderBottom.includes('dotted')) {
+              el.style.paddingBottom = '5px';
+              el.style.paddingTop = '1px';
+              el.style.lineHeight = '1.4';
+              el.style.backgroundColor = '#ffffff';
+              el.style.color = '#000000';
+            }
+          });
+
+          // Ensure NO gray/tinted background remains anywhere inside the document except selected black checkboxes/radios
+          root.querySelectorAll('div, tr, th, td, span, p').forEach((node) => {
+            const el = node as HTMLElement;
+            const bg = clonedDoc.defaultView?.getComputedStyle(el).backgroundColor || el.style.backgroundColor;
+            if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && bg !== 'rgb(255, 255, 255)' && bg !== 'rgb(0, 0, 0)') {
+              el.style.backgroundColor = '#ffffff';
+            }
+            const txtColor = clonedDoc.defaultView?.getComputedStyle(el).color;
+            if (txtColor && txtColor !== 'rgb(255, 255, 255)') {
+              el.style.color = '#000000';
+            }
+          });
+
+          // Replace <input> controls in cloned document with crisp text spans
+          root.querySelectorAll('input[type="text"]').forEach((inp) => {
+            const inputEl = inp as HTMLInputElement;
+            const span = clonedDoc.createElement('span');
+            span.textContent = inputEl.value || '';
+            span.style.cssText = inputEl.style.cssText;
+            span.style.display = 'inline-block';
+            span.style.width = inputEl.style.width || '100%';
+            span.style.minHeight = '18px';
+            span.style.paddingBottom = '4px';
+            span.style.color = '#000000';
+            span.style.backgroundColor = 'transparent';
+            span.style.fontSize = '10.5px';
+            span.style.lineHeight = '1.35';
+            inputEl.replaceWith(span);
+          });
         },
       });
 

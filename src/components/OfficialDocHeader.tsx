@@ -148,24 +148,32 @@ export default function OfficialDocHeader({ fontFamily, className = '' }: Offici
   return (
     <div 
       className={`w-full text-black pb-2 ${className}`}
-      style={fontFamily ? { fontFamily } : undefined}
+      style={{ backgroundColor: '#ffffff', color: '#000000', ...(fontFamily ? { fontFamily } : {}) }}
     >
-      <div className="flex items-center justify-between gap-1 sm:gap-2 px-1 sm:px-2">
+      <div
+        className="flex items-center justify-between gap-2 px-1 sm:px-2"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
+      >
         {/* Left: Logo Pemerintah Kota Sukabumi */}
-        <div className="w-10 sm:w-20 md:w-24 print:w-24 shrink-0 flex items-center justify-center">
+        <div
+          className="w-12 sm:w-20 md:w-24 print:w-24 shrink-0 flex items-center justify-center"
+          style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
           {docLogoLeft ? (
             <img
               src={docLogoLeft}
               alt="Logo Pemerintah Kota Sukabumi"
-              className="w-10 h-12 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24 object-contain"
+              data-doc-logo="true"
+              className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24 object-contain"
+              style={{ objectFit: 'contain' }}
             />
           ) : (
-            <SukabumiCoatOfArms className="w-10 h-12 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24" />
+            <SukabumiCoatOfArms className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24" />
           )}
         </div>
 
         {/* Center: Kop Surat Instansi Resmi */}
-        <div className="flex-1 text-center leading-tight min-w-0">
+        <div className="flex-1 text-center leading-tight min-w-0" style={{ flex: '1 1 0%', textAlign: 'center', minWidth: 0 }}>
           <h2 className="text-[10px] sm:text-[16px] md:text-[19px] print:text-[19px] font-black tracking-normal sm:tracking-wider uppercase text-black whitespace-nowrap sm:whitespace-normal" style={{ color: '#000000' }}>
             PEMERINTAH KOTA SUKABUMI
           </h2>
@@ -184,15 +192,20 @@ export default function OfficialDocHeader({ fontFamily, className = '' }: Offici
         </div>
 
         {/* Right: Logo RSUD Al-Mulk */}
-        <div className="w-10 sm:w-20 md:w-24 print:w-24 shrink-0 flex items-center justify-center">
+        <div
+          className="w-12 sm:w-20 md:w-24 print:w-24 shrink-0 flex items-center justify-center"
+          style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
           {docLogoRight ? (
             <img
               src={docLogoRight}
               alt="Logo RSUD Al-Mulk"
-              className="w-10 h-12 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24 object-contain"
+              data-doc-logo="true"
+              className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24 object-contain"
+              style={{ objectFit: 'contain' }}
             />
           ) : (
-            <RsudAlMulkLogo className="w-10 h-12 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24" />
+            <RsudAlMulkLogo className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 print:w-20 print:h-24" />
           )}
         </div>
       </div>

@@ -1,6 +1,5 @@
 import html2canvas, { Options } from 'html2canvas';
 
-// Reuse canvas/ctx for resolving colors cleanly
 let sharedCanvas: HTMLCanvasElement | null = null;
 let sharedCtx: CanvasRenderingContext2D | null = null;
 
@@ -25,7 +24,7 @@ const resolveSingleColor = (colorExpr: string, propHint = ''): string => {
       }
     }
   } catch {
-    // fallback to canvas pixel test below
+    // fallback to canvas pixel probe below
   }
 
   try {
@@ -56,20 +55,21 @@ const resolveSingleColor = (colorExpr: string, propHint = ''): string => {
 };
 
 /**
- * Converts modern CSS color functions (including nested parentheses like color-mix(in oklab, ...))
- * into standard rgb/rgba colors compatible with html2canvas.
+ * Converts standalone modern CSS color functions into rgb/rgba without touching identifiers like `--color-` or `scrollbar-color`.
  */
 export const convertModernColors = (str: string, propHint = ''): string => {
   if (!str || typeof str !== 'string') return str;
-  if (!/oklch|oklab|lab\(|lch\(|color-mix|color\(/i.test(str)) return str;
+  if (!/oklch\(|oklab\(|lab\(|lch\(|color-mix\(|color\(/i.test(str)) return str;
 
-  const fnRegex = /(?:color-mix|oklch|oklab|lab|lch|color)\(/gi;
+  const fnRegex = /(^|[\s:,(])(color-mix|oklch|oklab|lab|lch|color)\(/gi;
   let result = '';
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = fnRegex.exec(str)) !== null) {
-    const start = match.index;
+    const prefix = match[1];
+    const fnName = match[2];
+    const start = match.index + prefix.length;
     let depth = 1;
     let i = fnRegex.lastIndex;
     while (i < str.length && depth > 0) {
@@ -80,7 +80,12 @@ export const convertModernColors = (str: string, propHint = ''): string => {
     if (depth === 0) {
       result += str.slice(lastIndex, start);
       const expr = str.slice(start, i);
-      result += resolveSingleColor(expr, propHint);
+      // Do not rewrite expressions that still contain unresolved var(...) inside raw CSS text
+      if (/var\(/i.test(expr) && !propHint) {
+        result += expr;
+      } else {
+        result += resolveSingleColor(expr, propHint || fnName);
+      }
       lastIndex = i;
       fnRegex.lastIndex = i;
     }
@@ -90,61 +95,36 @@ export const convertModernColors = (str: string, propHint = ''): string => {
 };
 
 /**
- * Sanitizes CSS text and element styles in a cloned document to convert any unsupported modern color functions
- * into standard rgb/rgba values and replace form inputs with text spans for crisp html2canvas rendering.
+ * Sanitizes computed element colors in the cloned document before html2canvas parses them.
+ * Avoids mutating raw <style> stylesheet text so CSS rules (like flex, grid, w-20, @layer) never break in dev/AI Studio.
  */
 export const sanitizeDocumentForCanvas = (
   clonedDoc: Document,
   clonedElement?: HTMLElement,
   optionsOnclone?: (doc: Document, element?: HTMLElement) => void
 ) => {
-  // 1. Process <style> tags
+  // 1. Safely rewrite modern color values inside <style> tags ONLY at declaration level (never touching var(...) or selectors)
   try {
     const styleEls = Array.from(clonedDoc.querySelectorAll('style'));
     styleEls.forEach((styleEl) => {
-      if (styleEl.textContent && /oklch|oklab|lab\(|lch\(|color-mix|color\(/i.test(styleEl.textContent)) {
-        styleEl.textContent = convertModernColors(styleEl.textContent);
+      if (styleEl.textContent && /(?:oklch|oklab|lab|lch)\(/i.test(styleEl.textContent)) {
+        styleEl.textContent = styleEl.textContent.replace(
+          /(:[^;{}]*?)(?:oklch|oklab|lab|lch)\([^;{}]+\)/gi,
+          (fullMatch) => {
+            const colonIdx = fullMatch.indexOf(':');
+            const propPart = fullMatch.slice(0, colonIdx + 1);
+            const valPart = fullMatch.slice(colonIdx + 1);
+            if (/var\(/i.test(valPart)) return fullMatch;
+            return propPart + convertModernColors(valPart, propPart);
+          }
+        );
       }
     });
   } catch (e) {
     console.warn('Error sanitizing style tags for canvas render:', e);
   }
 
-  // 2. Process CSS rules in stylesheets
-  try {
-    const processRules = (rules: CSSRuleList | CSSRule[]) => {
-      Array.from(rules).forEach((rule) => {
-        if (rule instanceof CSSStyleRule && rule.style) {
-          for (let i = 0; i < rule.style.length; i++) {
-            const prop = rule.style[i];
-            const val = rule.style.getPropertyValue(prop);
-            if (val && /oklch|oklab|lab\(|lch\(|color-mix|color\(/i.test(val)) {
-              try {
-                rule.style.setProperty(prop, convertModernColors(val, prop));
-              } catch {
-                // ignore
-              }
-            }
-          }
-        } else if (rule instanceof CSSGroupingRule || (rule as any).cssRules) {
-          processRules((rule as CSSGroupingRule).cssRules || (rule as any).rules);
-        }
-      });
-    };
-
-    Array.from(clonedDoc.styleSheets).forEach((sheet) => {
-      try {
-        const rules = sheet.cssRules || sheet.rules;
-        if (rules) processRules(rules);
-      } catch {
-        // ignore CORS stylesheet error
-      }
-    });
-  } catch {
-    // ignore
-  }
-
-  // 3. Process computed color properties on cloned elements & sanitize inputs
+  // 2. Normalize computed color properties on all cloned elements inside target scope
   const colorProps = [
     'color',
     'background-color',
@@ -170,7 +150,7 @@ export const sanitizeDocumentForCanvas = (
         if (computed) {
           colorProps.forEach((prop) => {
             const val = computed.getPropertyValue(prop);
-            if (val && /oklch|oklab|lab\(|lch\(|color-mix|color\(/i.test(val)) {
+            if (val && /(?:oklch|oklab|lab|lch|color-mix|color)\(/i.test(val)) {
               htmlEl.style.setProperty(prop, convertModernColors(val, prop), 'important');
             }
           });
