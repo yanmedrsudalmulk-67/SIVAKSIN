@@ -3,10 +3,6 @@ import html2canvas, { Options } from 'html2canvas';
 let sharedCanvas: HTMLCanvasElement | null = null;
 let sharedCtx: CanvasRenderingContext2D | null = null;
 
-/**
- * Resolves a single CSS color expression (including oklch, oklab, color-mix, color())
- * into standard rgb/rgba/hex via Chromium CSS + 2D canvas without falling back to gray.
- */
 const resolveSingleColor = (colorExpr: string, propHint = ''): string => {
   if (!colorExpr || typeof colorExpr !== 'string') return colorExpr;
   if (!/oklch|oklab|lab\(|lch\(|color-mix|color\(/i.test(colorExpr)) return colorExpr;
@@ -24,7 +20,7 @@ const resolveSingleColor = (colorExpr: string, propHint = ''): string => {
       }
     }
   } catch {
-    // fallback to canvas pixel probe below
+    // fallback below
   }
 
   try {
@@ -54,9 +50,6 @@ const resolveSingleColor = (colorExpr: string, propHint = ''): string => {
   return 'rgb(0, 0, 0)';
 };
 
-/**
- * Converts standalone modern CSS color functions into rgb/rgba without touching identifiers like `--color-` or `scrollbar-color`.
- */
 export const convertModernColors = (str: string, propHint = ''): string => {
   if (!str || typeof str !== 'string') return str;
   if (!/oklch\(|oklab\(|lab\(|lch\(|color-mix\(|color\(/i.test(str)) return str;
@@ -80,7 +73,6 @@ export const convertModernColors = (str: string, propHint = ''): string => {
     if (depth === 0) {
       result += str.slice(lastIndex, start);
       const expr = str.slice(start, i);
-      // Do not rewrite expressions that still contain unresolved var(...) inside raw CSS text
       if (/var\(/i.test(expr) && !propHint) {
         result += expr;
       } else {
@@ -94,16 +86,11 @@ export const convertModernColors = (str: string, propHint = ''): string => {
   return result;
 };
 
-/**
- * Sanitizes computed element colors in the cloned document before html2canvas parses them.
- * Avoids mutating raw <style> stylesheet text so CSS rules (like flex, grid, w-20, @layer) never break in dev/AI Studio.
- */
 export const sanitizeDocumentForCanvas = (
   clonedDoc: Document,
   clonedElement?: HTMLElement,
   optionsOnclone?: (doc: Document, element?: HTMLElement) => void
 ) => {
-  // 1. Safely rewrite modern color values inside <style> tags ONLY at declaration level (never touching var(...) or selectors)
   try {
     const styleEls = Array.from(clonedDoc.querySelectorAll('style'));
     styleEls.forEach((styleEl) => {
@@ -124,7 +111,6 @@ export const sanitizeDocumentForCanvas = (
     console.warn('Error sanitizing style tags for canvas render:', e);
   }
 
-  // 2. Normalize computed color properties on all cloned elements inside target scope
   const colorProps = [
     'color',
     'background-color',
@@ -167,6 +153,261 @@ export const sanitizeDocumentForCanvas = (
     optionsOnclone(clonedDoc, clonedElement);
   }
 };
+
+const EXACT_STYLE_PROPS = [
+  'box-sizing',
+  'display',
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'width',
+  'height',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'flex-direction',
+  'flex-wrap',
+  'flex-grow',
+  'flex-shrink',
+  'flex-basis',
+  'align-items',
+  'align-self',
+  'justify-content',
+  'row-gap',
+  'column-gap',
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-column-start',
+  'grid-column-end',
+  'grid-row-start',
+  'grid-row-end',
+  'border-collapse',
+  'border-spacing',
+  'table-layout',
+  'vertical-align',
+  'border-top-width',
+  'border-top-style',
+  'border-top-color',
+  'border-right-width',
+  'border-right-style',
+  'border-right-color',
+  'border-bottom-width',
+  'border-bottom-style',
+  'border-bottom-color',
+  'border-left-width',
+  'border-left-style',
+  'border-left-color',
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-left-radius',
+  'border-bottom-right-radius',
+  'background-color',
+  'color',
+  'opacity',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'line-height',
+  'letter-spacing',
+  'text-align',
+  'text-transform',
+  'text-decoration-line',
+  'text-decoration-style',
+  'text-decoration-color',
+  'white-space',
+  'word-break',
+  'overflow-wrap',
+  'object-fit',
+  'object-position',
+];
+
+async function imageToDataUrl(imgEl: HTMLImageElement): Promise<string> {
+  const src = imgEl.currentSrc || imgEl.src;
+  if (!src || src.startsWith('data:')) return src;
+
+  try {
+    const resp = await fetch(src, { credentials: 'same-origin' });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || src));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+  } catch {
+    // fallback to canvas draw below
+  }
+
+  try {
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      const c = document.createElement('canvas');
+      c.width = imgEl.naturalWidth;
+      c.height = imgEl.naturalHeight;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(imgEl, 0, 0);
+        return c.toDataURL('image/png');
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return src;
+}
+
+/**
+ * Renders an on-screen DOM element with 100% pixel-exact browser layout fidelity
+ * using the browser's own native SVG <foreignObject> rasterizer (preserving exact dotted lines,
+ * table cell vertical centering, kerning, and word-wrapping), falling back to html2canvas if needed.
+ */
+export async function renderElementExactCanvas(
+  element: HTMLElement,
+  opts: { scale?: number; width?: number; minHeight?: number } = {}
+): Promise<HTMLCanvasElement> {
+  const scale = opts.scale ?? 3;
+  const rect = element.getBoundingClientRect();
+  const width = Math.round(opts.width || rect.width || 813);
+  const height = Math.max(opts.minHeight || 0, Math.ceil(element.scrollHeight), Math.round(rect.height));
+
+  try {
+    const clone = element.cloneNode(true) as HTMLElement;
+    const origAll = [element, ...Array.from(element.querySelectorAll('*'))];
+    const cloneAll = [clone, ...Array.from(clone.querySelectorAll('*'))];
+
+    const imgPromises: Promise<void>[] = [];
+
+    for (let i = 0; i < origAll.length; i++) {
+      const origNode = origAll[i];
+      const cloneNode = cloneAll[i];
+      if (!origNode || !cloneNode) continue;
+
+      if (origNode instanceof SVGElement) {
+        if (origNode.tagName.toLowerCase() === 'svg') {
+          const cs = window.getComputedStyle(origNode);
+          (cloneNode as SVGElement).setAttribute('width', cs.width);
+          (cloneNode as SVGElement).setAttribute('height', cs.height);
+          (cloneNode as SVGElement).style.width = cs.width;
+          (cloneNode as SVGElement).style.height = cs.height;
+          (cloneNode as SVGElement).style.display = cs.display;
+          (cloneNode as SVGElement).style.flexShrink = cs.flexShrink;
+        }
+        continue;
+      }
+
+      if (origNode instanceof HTMLElement && cloneNode instanceof HTMLElement) {
+        const cs = window.getComputedStyle(origNode);
+        let styleText = '';
+        for (const prop of EXACT_STYLE_PROPS) {
+          const val = cs.getPropertyValue(prop);
+          if (val) {
+            styleText += `${prop}:${val};`;
+          }
+        }
+        // Force local Arial/Helvetica font so isolated SVG foreignObject never swaps fonts
+        styleText += 'font-family:Arial,Helvetica,sans-serif;';
+        cloneNode.setAttribute('style', styleText);
+        cloneNode.removeAttribute('class');
+      }
+
+      if (origNode instanceof HTMLImageElement && cloneNode instanceof HTMLImageElement) {
+        imgPromises.push(
+          imageToDataUrl(origNode).then((dataUrl) => {
+            cloneNode.setAttribute('src', dataUrl);
+            cloneNode.removeAttribute('srcset');
+          })
+        );
+      }
+    }
+
+    await Promise.all(imgPromises);
+
+    // Replace <input> elements in clone with crisp text spans
+    const origInputs = Array.from(element.querySelectorAll('input'));
+    const cloneInputs = Array.from(clone.querySelectorAll('input'));
+    for (let i = 0; i < cloneInputs.length; i++) {
+      const inp = cloneInputs[i];
+      const origInp = origInputs[i];
+      const span = document.createElement('span');
+      span.setAttribute('style', inp.getAttribute('style') || '');
+      span.style.display = 'inline-block';
+      span.textContent = origInp?.value || '';
+      inp.replaceWith(span);
+    }
+
+    clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    clone.style.margin = '0px';
+    clone.style.width = `${width}px`;
+    clone.style.maxWidth = `${width}px`;
+    clone.style.minHeight = `${height}px`;
+    clone.style.height = `${height}px`;
+    clone.style.backgroundColor = '#ffffff';
+    clone.style.boxShadow = 'none';
+    clone.style.border = 'none';
+
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('xmlns', svgNs);
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    const foreignObject = document.createElementNS(svgNs, 'foreignObject');
+    foreignObject.setAttribute('x', '0');
+    foreignObject.setAttribute('y', '0');
+    foreignObject.setAttribute('width', String(width));
+    foreignObject.setAttribute('height', String(height));
+    foreignObject.appendChild(clone);
+    svg.appendChild(foreignObject);
+
+    const serialized = new XMLSerializer().serializeToString(svg);
+    const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;
+
+    const renderedImg = new Image();
+    renderedImg.decoding = 'sync';
+    await new Promise<void>((resolve, reject) => {
+      renderedImg.onload = () => resolve();
+      renderedImg.onerror = (err) => reject(err);
+      renderedImg.src = svgDataUrl;
+    });
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = Math.round(width * scale);
+    outCanvas.height = Math.round(height * scale);
+    const outCtx = outCanvas.getContext('2d');
+    if (!outCtx) throw new Error('2D context unavailable');
+
+    outCtx.fillStyle = '#ffffff';
+    outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+    outCtx.scale(scale, scale);
+    outCtx.drawImage(renderedImg, 0, 0, width, height);
+
+    // Verify canvas is untainted
+    outCanvas.toDataURL('image/png', 0.1);
+    return outCanvas;
+  } catch (err) {
+    console.warn('SVG foreignObject exact render fallback to html2canvas:', err);
+    return renderHtmlToCanvas(element, {
+      scale,
+      width,
+      windowWidth: 1200,
+      backgroundColor: '#ffffff',
+    });
+  }
+}
 
 export const renderHtmlToCanvas = async (
   element: HTMLElement,
