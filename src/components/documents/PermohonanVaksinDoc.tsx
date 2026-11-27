@@ -140,19 +140,19 @@ export default function PermohonanVaksinDoc({
       <div className="mt-6 space-y-3 text-[12px] text-justify leading-relaxed text-black" style={{ color: '#000000' }}>
         <p>
           Dengan ini memohon kepada (Klinik KKP, Klinik, atau Rumah Sakit){' '}
-          <span
-            className="font-semibold px-1 inline-block"
-            style={{ borderBottom: '1px dotted #000000', color: '#000000' }}
+          <strong
+            className="font-semibold px-0.5"
+            style={{ borderBottom: '1px dotted #000000', paddingBottom: '1px', color: '#000000' }}
           >
             UOBK RSUD AL-MULK KOTA SUKABUMI
-          </span>{' '}
+          </strong>{' '}
           agar dapat memberikan vaksinasi{' '}
-          <span
-            className="font-semibold px-1 inline-block"
-            style={{ borderBottom: '1px dotted #000000', color: '#000000' }}
+          <strong
+            className="font-semibold px-0.5"
+            style={{ borderBottom: '1px dotted #000000', paddingBottom: '1px', color: '#000000' }}
           >
             {jenisVaksin || '........................................'}
-          </span>{' '}
+          </strong>{' '}
           kepada saya.
         </p>
 

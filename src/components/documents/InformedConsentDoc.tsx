@@ -157,12 +157,12 @@ export default function InformedConsentDoc({
           <p className="leading-relaxed">
             Dengan ini menyatakan dengan sesungguhnya telah memberikan{' '}
             <strong>PERSETUJUAN / IZIN*</strong> untuk diberikan vaksinasi :{' '}
-            <span
-              className="font-semibold px-1.5 inline-block min-w-[200px]"
-              style={{ borderBottom: '1px dotted #000000', color: '#000000' }}
+            <strong
+              className="font-semibold px-1"
+              style={{ borderBottom: '1px dotted #000000', paddingBottom: '1px', color: '#000000' }}
             >
-              {jenisVaksin || '\u00A0'}
-            </span>
+              {jenisVaksin || '............................................................'}
+            </strong>
           </p>
         </div>
 

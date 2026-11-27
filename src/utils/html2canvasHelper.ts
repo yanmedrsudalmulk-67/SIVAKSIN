@@ -310,14 +310,27 @@ export async function renderElementExactCanvas(
 
       if (origNode instanceof HTMLElement && cloneNode instanceof HTMLElement) {
         const cs = window.getComputedStyle(origNode);
+        const tag = origNode.tagName.toLowerCase();
+        const isMediaOrFixedEmpty =
+          tag === 'img' ||
+          tag === 'hr' ||
+          (origNode.children.length === 0 && (origNode.textContent || '').trim() === '');
+
         let styleText = '';
         for (const prop of EXACT_STYLE_PROPS) {
+          // Avoid locking fixed pixel width/height on text-bearing elements so inline/wrapped text never clips or splits across borders
+          if (!isMediaOrFixedEmpty && (prop === 'width' || prop === 'height')) {
+            // Keep explicit width only on table columns (th/td/col) or flex-shrink-0 fixed width columns (e.g. w-7, w-64)
+            const hasExplicitWidthClass = /\bw-(\d+|full|\[\d+)/.test(origNode.className || '');
+            if (prop === 'height' || (prop === 'width' && tag !== 'th' && tag !== 'td' && tag !== 'table' && !hasExplicitWidthClass)) {
+              continue;
+            }
+          }
           const val = cs.getPropertyValue(prop);
           if (val) {
             styleText += `${prop}:${val};`;
           }
         }
-        // Force local Arial/Helvetica font so isolated SVG foreignObject never swaps fonts
         styleText += 'font-family:Arial,Helvetica,sans-serif;';
         cloneNode.setAttribute('style', styleText);
         cloneNode.removeAttribute('class');
