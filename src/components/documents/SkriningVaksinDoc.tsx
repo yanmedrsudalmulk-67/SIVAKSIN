@@ -271,8 +271,9 @@ export default function SkriningVaksinDoc({
                 )}
               </span>
               <span
-                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
-                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+                data-screening-pill="true"
+                className="inline-flex items-center justify-center px-2.5 pt-1 pb-1.5 rounded bg-white text-black border border-black text-[10.5px] leading-none"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000', display: 'inline-flex', alignItems: 'center', lineHeight: '1.1' }}
               >
                 LAYAK VAKSIN
               </span>
@@ -294,8 +295,9 @@ export default function SkriningVaksinDoc({
                 )}
               </span>
               <span
-                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
-                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+                data-screening-pill="true"
+                className="inline-flex items-center justify-center px-2.5 pt-1 pb-1.5 rounded bg-white text-black border border-black text-[10.5px] leading-none"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000', display: 'inline-flex', alignItems: 'center', lineHeight: '1.1' }}
               >
                 DITUNDA
               </span>
@@ -317,8 +319,9 @@ export default function SkriningVaksinDoc({
                 )}
               </span>
               <span
-                className="px-2 py-0.5 rounded bg-white text-black border border-black text-[10.5px] leading-tight"
-                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000' }}
+                data-screening-pill="true"
+                className="inline-flex items-center justify-center px-2.5 pt-1 pb-1.5 rounded bg-white text-black border border-black text-[10.5px] leading-none"
+                style={{ backgroundColor: '#ffffff', color: '#000000', borderColor: '#000000', display: 'inline-flex', alignItems: 'center', lineHeight: '1.1' }}
               >
                 TIDAK LAYAK
               </span>

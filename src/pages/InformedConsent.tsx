@@ -143,6 +143,18 @@ export default function InformedConsent() {
             imgEl.style.display = 'block';
           });
 
+          // Raise pill text cleanly inside bordered status badges in html2canvas
+          root.querySelectorAll('[data-screening-pill="true"]').forEach((pill) => {
+            const pillEl = pill as HTMLElement;
+            pillEl.style.display = 'inline-block';
+            pillEl.style.paddingTop = '2px';
+            pillEl.style.paddingBottom = '6px';
+            pillEl.style.paddingLeft = '9px';
+            pillEl.style.paddingRight = '9px';
+            pillEl.style.lineHeight = '1.1';
+            pillEl.style.verticalAlign = 'middle';
+          });
+
           // Raise text slightly above dotted bottom borders so html2canvas doesn't touch the dots
           root.querySelectorAll('div').forEach((divEl) => {
             const el = divEl as HTMLElement;
