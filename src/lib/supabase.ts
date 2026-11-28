@@ -369,9 +369,9 @@ CREATE POLICY "Allow public uploads on assets" ON storage.objects FOR ALL TO ano
 -- ==============================================================================
 INSERT INTO public.vaccines (id, name, price, stock, description, benefits)
 VALUES
-  ('v1', 'Meningitis Vaccine (Menveo)', 350000, 120, 'Vaksin wajib untuk jamaah umroh dan haji.', '["Perlindungan dari radang selaput otak", "Sertifikat Internasional (ICV)"]'::jsonb),
-  ('v2', 'Polio Vaccine (OPV/IPV)', 150000, 50, 'Vaksin tambahan yang diwajibkan beberapa negara.', '["Mencegah kelumpuhan akibat virus polio", "Aman untuk dewasa"]'::jsonb),
-  ('v3', 'Influenza Vaccine (Vaxigrip)', 300000, 200, 'Perlindungan flu tahunan untuk perjalanan wisata atau tugas kerja.', '["Mencegah infeksi virus influenza A dan B", "Mengurangi risiko komplikasi pernapasan"]'::jsonb)
+  ('v1', 'Meningitis Vaccine (Menivax ACWY)', 350000, 120, 'Vaksin wajib untuk jamaah umroh dan haji.', '["Perlindungan dari radang selaput otak", "Sertifikat Internasional (ICV)"]'::jsonb),
+  ('v2', 'Polio Vaccine (IPV)', 150000, 50, 'Vaksin tambahan yang diwajibkan beberapa negara.', '["Mencegah kelumpuhan akibat virus polio", "Aman untuk dewasa"]'::jsonb),
+  ('v3', 'Influenza Vaccine (Flubio)', 300000, 200, 'Perlindungan flu tahunan untuk perjalanan wisata atau tugas kerja.', '["Mencegah infeksi virus influenza A dan B", "Mengurangi risiko komplikasi pernapasan"]'::jsonb)
 ON CONFLICT (id) DO NOTHING;
 `;
 

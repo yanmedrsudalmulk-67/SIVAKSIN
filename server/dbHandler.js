@@ -22,7 +22,7 @@ const initialDatabase = {
   vaccines: [
     {
       id: 'v1',
-      name: 'Meningitis Vaccine (Menveo)',
+      name: 'Meningitis Vaccine (Menivax ACWY)',
       price: 350000,
       stock: 120,
       description: 'Vaksin wajib untuk jamaah umroh dan haji.',
@@ -32,7 +32,7 @@ const initialDatabase = {
     },
     {
       id: 'v2',
-      name: 'Polio Vaccine (OPV/IPV)',
+      name: 'Polio Vaccine (IPV)',
       price: 150000,
       stock: 50,
       description: 'Vaksin tambahan yang diwajibkan beberapa negara.',
@@ -42,7 +42,7 @@ const initialDatabase = {
     },
     {
       id: 'v3',
-      name: 'Influenza Vaccine (Vaxigrip)',
+      name: 'Influenza Vaccine (Flubio)',
       price: 300000,
       stock: 200,
       description: 'Perlindungan flu tahunan untuk perjalanan wisata atau tugas kerja.',

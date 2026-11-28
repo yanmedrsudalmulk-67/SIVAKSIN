@@ -126,6 +126,146 @@ body::-webkit-scrollbar,
   animation-delay: 2s;
 }
 
+/* 3D Pop-Out Stepper & Electric Conduit Animations */
+@keyframes stepperPopFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-1deg);
+  }
+}
+
+@keyframes electricBoltSweep {
+  0% {
+    stroke-dashoffset: 340;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  65% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -120;
+    opacity: 0;
+  }
+}
+
+@keyframes electricArcFlicker {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  26% {
+    opacity: 0.35;
+  }
+  42% {
+    opacity: 0.88;
+  }
+  58% {
+    opacity: 0.2;
+  }
+  78% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes electricCurrentFlow {
+  0% {
+    stroke-dashoffset: 280;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -80;
+    opacity: 0;
+  }
+}
+
+@keyframes electricSparkTravel {
+  0% {
+    transform: translateX(-25%) scaleX(0.75);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(460%) scaleX(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes electricReadyShimmer {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(320%);
+    opacity: 0;
+  }
+}
+
+.animate-stepper-pop-float {
+  animation: stepperPopFloat 3.4s ease-in-out infinite;
+}
+
+.animate-electric-bolt-sweep {
+  stroke-dasharray: 120 340;
+  animation: electricBoltSweep 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-electric-arc-flicker {
+  animation: electricArcFlicker 1.9s ease-in-out infinite;
+}
+
+.animate-electric-current-flow {
+  stroke-dasharray: 52 240;
+  animation: electricCurrentFlow 1.65s linear infinite;
+}
+
+.animate-electric-spark-fast {
+  animation: electricSparkTravel 0.72s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.animate-electric-spark-loop {
+  animation: electricSparkTravel 1.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-electric-ready {
+  animation: electricReadyShimmer 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stepper-pop-float,
+  .animate-electric-bolt-sweep,
+  .animate-electric-arc-flicker,
+  .animate-electric-current-flow,
+  .animate-electric-spark-fast,
+  .animate-electric-spark-loop,
+  .animate-electric-ready {
+    animation: none !important;
+  }
+}
+
+
 /* Indonesian Folio / F4 Paper Standards (215mm x 330mm, margin 2.5 cm) */
 .print-document-f4 {
   width: 100%;

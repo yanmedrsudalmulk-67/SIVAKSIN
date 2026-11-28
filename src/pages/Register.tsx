@@ -13,6 +13,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { format, addDays } from 'date-fns';
 import { id } from 'date-fns/locale';
 import CountrySelect from '../components/CountrySelect';
+import RegistrationStepper3D from '../components/RegistrationStepper3D';
 import { extractIdentityFromDocument } from '../services/identityOcrClient';
 import {
   mergeIdentityIntoForm,
@@ -420,45 +421,8 @@ export default function Register() {
     }
   };
 
-  // 3-step navigation indicator: 1. Dokumen -> 2. Biodata -> 3. Vaksin & Jadwal
-  const stepLabels = ['Dokumen', 'Biodata', 'Vaksin & Jadwal'];
-
-  const StepIndicator = () => (
-    <div className="px-2 mb-6 mt-1">
-      <div className="flex items-center justify-between relative">
-        <div className="absolute left-0 right-0 top-4 h-[3px] bg-slate-300/70 rounded-full -z-10"></div>
-        <div 
-          className="absolute left-0 top-4 h-[3px] bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full -z-10 transition-all duration-500 ease-out" 
-          style={{ width: `${((step - 1) / 2) * 100}%` }}
-        ></div>
-        
-        {stepLabels.map((label, index) => {
-          const i = index + 1;
-          const isActive = step === i;
-          const isCompleted = step > i;
-          
-          return (
-            <div key={i} className="flex flex-col items-center gap-2">
-              <motion.div 
-                initial={false}
-                animate={{ scale: isActive ? 1.15 : 1 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${
-                  isActive ? 'bg-blue-600 text-white ring-4 ring-blue-100 shadow-[0_4px_12px_rgba(37,99,235,0.35)]' : 
-                  isCompleted ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border-2 border-slate-200/90 text-slate-400 shadow-xs'
-                }`}
-              >
-                {isCompleted ? <Check size={16} strokeWidth={3.5} /> : i}
-              </motion.div>
-              <span className={`text-[11px] font-extrabold uppercase tracking-wider transition-colors ${isActive ? 'text-blue-700' : isCompleted ? 'text-slate-700' : 'text-slate-400'}`}>
-                {label}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  );
+  // 3-step navigation labels: 1. Dokumen -> 2. Identitas -> 3. Vaksin & Jadwal
+  const stepLabels = ['Dokumen', 'Identitas', 'Vaksin & Jadwal'];
 
   // Pesan validasi yang sesuai dengan field wajib sebenarnya
   const step1WarningText = 'Wajib mengunggah dokumen KTP asli sebelum melanjutkan ke tahap biodata pasien.';
@@ -493,7 +457,7 @@ export default function Register() {
       step === 1
         ? !isStep1Valid
           ? step1WarningText
-          : 'Lanjut ke Biodata Pasien'
+          : 'Lanjut ke Identitas Pasien'
         : step === 2
           ? !isStep2Valid
             ? step2WarningText
@@ -556,8 +520,18 @@ export default function Register() {
       {/* Main Container */}
       <div className={`p-4 sm:p-6 lg:py-7 flex-1 flex flex-col relative z-20 mx-auto w-full ${step < 4 ? 'max-w-3xl lg:max-w-6xl' : 'max-w-3xl'}`}>
         {step < 4 && (
-          <div className="w-full lg:max-w-2xl lg:mx-auto lg:mb-2">
-            <StepIndicator />
+          <div className="w-full lg:max-w-3xl lg:mx-auto mb-3">
+            <RegistrationStepper3D
+              currentStep={step}
+              isStep1Ready={isStep1Valid}
+              isStep2Ready={isStep2Valid}
+              onStepSelect={(targetStep) => {
+                if (targetStep < step && !isSubmitting) {
+                  setStep(targetStep);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+            />
           </div>
         )}
 
@@ -1049,7 +1023,12 @@ export default function Register() {
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <h4 className="font-extrabold text-slate-900 text-sm">{v.name}</h4>
+                            <h4 className="font-extrabold text-slate-900 text-sm">
+                              {v.name
+                                .replace('(Menveo)', '(Menivax ACWY)')
+                                .replace('(OPV/IPV)', '(IPV)')
+                                .replace('(Vaxigrip)', '(Flubio)')}
+                            </h4>
                             <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                               Stok: {v.stock}
                             </span>
