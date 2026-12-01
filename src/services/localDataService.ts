@@ -405,6 +405,8 @@ export const uploadFileLocal = async (
 // ==============================================================================
 export interface DailyUsageReport {
   id: string;
+  online_id?: string;
+  raw_date?: string;
   date: string;
   updated_at: string;
   clinic: string;
@@ -415,6 +417,24 @@ export interface DailyUsageReport {
   icv_remaining: number;
   vaccine_remaining: number;
   notes?: string;
+  apiik_synced?: boolean;
+  apiik_synced_at?: string;
+  apiik_sync_error?: string | null;
+  sync_to_apiik?: boolean;
+}
+
+export interface SaveDailyReportResult {
+  success: boolean;
+  report?: DailyUsageReport;
+  apiikSynced?: boolean;
+  apiikAction?: 'created' | 'updated';
+  apiikMessage?: string;
+  apiikError?: string;
+  validationError?: boolean;
+  dailyReports?: DailyUsageReport[];
+  vaccines?: LocalVaccine[];
+  eicvStock?: number;
+  error?: string;
 }
 
 export interface StockMutation {
@@ -454,21 +474,77 @@ export const fetchDailyReportsLocal = async (params?: { from?: string; to?: stri
   return cached ? JSON.parse(cached) : [];
 };
 
-export const saveDailyReportLocal = async (report: Partial<DailyUsageReport>): Promise<{ success: boolean; report?: DailyUsageReport; error?: string }> => {
+export const saveDailyReportLocal = async (report: Partial<DailyUsageReport>): Promise<SaveDailyReportResult> => {
   try {
     const res = await fetch(`${API_BASE}/api/daily-reports`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(report)
     });
-    if (res.ok) {
-      const data = await res.json();
-      return { success: true, report: data.report };
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      if (Array.isArray(data.dailyReports)) {
+        localStorage.setItem('sivaksin_daily_reports', JSON.stringify(data.dailyReports));
+      }
+      if (Array.isArray(data.vaccines)) {
+        localStorage.setItem('sivaksin_local_vaccines', JSON.stringify(data.vaccines));
+      }
+      return {
+        success: true,
+        report: data.report,
+        apiikSynced: Boolean(data.apiikSynced),
+        apiikAction: data.apiikAction,
+        apiikMessage: data.apiikMessage,
+        apiikError: data.apiikError,
+        dailyReports: data.dailyReports,
+        vaccines: data.vaccines,
+        eicvStock: data.eicvStock,
+      };
     }
-    const err = await res.json();
-    return { success: false, error: err.error };
+    return {
+      success: false,
+      apiikSynced: false,
+      validationError: Boolean(data.validationError),
+      error: data.error || 'Gagal menyimpan laporan harian',
+    };
   } catch (err: any) {
-    return { success: false, error: err.message || 'Gagal menyimpan laporan harian' };
+    return { success: false, apiikSynced: false, error: err.message || 'Gagal menyimpan laporan harian' };
+  }
+};
+
+export const pushDailyReportToApiikLocal = async (reportId: string): Promise<SaveDailyReportResult> => {
+  try {
+    const res = await fetch(`${API_BASE}/api/daily-reports/${encodeURIComponent(reportId)}/push-apiik`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      if (Array.isArray(data.dailyReports)) {
+        localStorage.setItem('sivaksin_daily_reports', JSON.stringify(data.dailyReports));
+      }
+      if (Array.isArray(data.vaccines)) {
+        localStorage.setItem('sivaksin_local_vaccines', JSON.stringify(data.vaccines));
+      }
+      return {
+        success: true,
+        report: data.report,
+        apiikSynced: Boolean(data.apiikSynced),
+        apiikAction: data.apiikAction,
+        apiikMessage: data.apiikMessage,
+        dailyReports: data.dailyReports,
+        vaccines: data.vaccines,
+        eicvStock: data.eicvStock,
+      };
+    }
+    return {
+      success: false,
+      apiikSynced: false,
+      validationError: Boolean(data.validationError),
+      error: data.error || 'Gagal mengirim laporan ke APIIK BKK Bandung',
+    };
+  } catch (err: any) {
+    return { success: false, apiikSynced: false, error: err.message || 'Gagal terhubung ke server untuk mengirim ke APIIK' };
   }
 };
 
