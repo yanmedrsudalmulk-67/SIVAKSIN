@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/AppContext';
-import { ShieldCheck, User, Lock, ArrowRight, Activity, Eye, EyeOff, Syringe, FileText, Plane, Shield, Loader2, MessageCircle } from 'lucide-react';
+import { ShieldCheck, User, Lock, ArrowRight, Activity, Eye, EyeOff, Syringe, FileText, Plane, Shield, Loader2, MessageCircle } from '../components/TravelStickerIcons';
 import { motion } from 'motion/react';
 
 export default function Login() {

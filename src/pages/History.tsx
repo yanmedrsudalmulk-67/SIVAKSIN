@@ -9,7 +9,7 @@ import {
   Download, PlusCircle, ArrowUpDown, Layers, ArrowUpRight, ArrowDownRight,
   Package, Activity, FileSpreadsheet, Edit3, CalendarRange, Building2,
   UserCheck, Stethoscope, Syringe, Save, User
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { motion, AnimatePresence } from 'motion/react';
 import type { DailyUsageReport, StockMutation } from '../services/appDataSupabaseService';
 

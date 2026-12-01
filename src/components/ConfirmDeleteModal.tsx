@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Trash2, X } from './TravelStickerIcons';
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;

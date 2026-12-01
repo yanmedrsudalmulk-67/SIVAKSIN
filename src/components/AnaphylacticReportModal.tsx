@@ -4,7 +4,7 @@ import {
   X, Printer, Download, CheckCircle2, AlertTriangle, 
   ShieldCheck, FileText, Calendar, User, Building2, 
   Loader2, Check
-} from 'lucide-react';
+} from './TravelStickerIcons';
 import { AnaphylacticHistoryRecord } from '../constants/anaphylacticData';
 import { renderHtmlToCanvas } from '../utils/html2canvasHelper';
 import { jsPDF } from 'jspdf';

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, CheckCircle2, Clock, MapPin, UploadCloud, MessageCircle, AlertCircle, Syringe, Calendar } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, Clock, MapPin, UploadCloud, MessageCircle, AlertCircle, Syringe, Calendar } from '../components/TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
 
 export default function Status() {

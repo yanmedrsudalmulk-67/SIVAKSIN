@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/AppContext';
-import { User, Lock, ArrowRight, ShieldCheck, Mail, Loader2 } from 'lucide-react';
+import { User, Lock, ArrowRight, ShieldCheck, Mail, Loader2 } from '../components/TravelStickerIcons';
 import { motion } from 'motion/react';
 
 export default function Signup() {

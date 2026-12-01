@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Calendar, Bell, User, Plus } from 'lucide-react';
+import { Home, Calendar, Bell, User, Plus } from './TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
 import { cn } from '../utils/cn';
 

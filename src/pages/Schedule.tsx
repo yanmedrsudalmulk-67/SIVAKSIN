@@ -5,7 +5,7 @@ import {
   Calendar as CalendarIcon, Clock, ChevronLeft, ChevronRight,
   User, Syringe, Globe, ArrowRight, Filter, Search,
   CheckCircle2, AlertCircle, FileCheck2, Printer
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { format, addDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth } from 'date-fns';
 import { id } from 'date-fns/locale';
 

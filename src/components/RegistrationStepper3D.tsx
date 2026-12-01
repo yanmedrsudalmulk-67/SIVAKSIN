@@ -23,233 +23,124 @@ const STEP_ITEMS = [
 ] as const;
 
 /**
- * 3D Pop-Out Icon 1: Layered Biometric Passport + KTP Identity Document Duo
+ * Lordicon Step Icon 1 (DOKUMEN): Solid Notched Boarding-Pass / Travel Ticket with Perforated Tear Dots
  */
 function Document3DIcon({ status }: { status: StepNodeStatus }) {
-  const isMuted = status === 'upcoming';
+  const isActive = status === 'active';
   const isCompleted = status === 'completed';
+  const colorClass = isActive || isCompleted ? 'text-white' : 'text-slate-600';
 
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] overflow-visible"
+      className={`w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] block overflow-visible ${colorClass}`}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="docPassCover" x1="8" y1="6" x2="40" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#0D9488' : '#1E40AF'} />
-          <stop offset="100%" stopColor={isMuted ? '#64748B' : isCompleted ? '#065F46' : '#0F172A'} />
-        </linearGradient>
-        <linearGradient id="docKtpCard" x1="16" y1="18" x2="58" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="65%" stopColor={isMuted ? '#F1F5F9' : '#EFF6FF'} />
-          <stop offset="100%" stopColor={isMuted ? '#E2E8F0' : '#DBEAFE'} />
-        </linearGradient>
-        <linearGradient id="docKtpHeader" x1="18" y1="22" x2="56" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#2563EB'} />
-          <stop offset="100%" stopColor={isMuted ? '#CBD5E1' : isCompleted ? '#059669' : '#0EA5E9'} />
-        </linearGradient>
-        <linearGradient id="docGoldChip" x1="22" y1="36" x2="32" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#CBD5E1' : '#FDE047'} />
-          <stop offset="100%" stopColor={isMuted ? '#94A3B8' : '#D97706'} />
-        </linearGradient>
-        <filter id="docCardShadow" x="-20%" y="-20%" width="145%" height="150%">
-          <feDropShadow dx="0" dy="5" stdDeviation="3.5" floodColor="#0F172A" floodOpacity="0.24" />
-        </filter>
+        <mask id="stepper-li-ticket-mask">
+          <rect width="24" height="24" fill="white" />
+          <circle cx="3" cy="12" r="2.3" fill="black" />
+          <circle cx="21" cy="12" r="2.3" fill="black" />
+          <circle cx="12" cy="7.8" r="0.95" fill="black" />
+          <circle cx="12" cy="12" r="0.95" fill="black" />
+          <circle cx="12" cy="16.2" r="0.95" fill="black" />
+        </mask>
       </defs>
-
-      {/* Back Layer: Angled 3D Passport Booklet */}
-      <g transform="rotate(-11 26 30)" filter="url(#docCardShadow)">
-        <rect x="8" y="8" width="28" height="38" rx="5.5" fill="url(#docPassCover)" />
-        <rect x="8.75" y="8.75" width="26.5" height="36.5" rx="4.75" stroke="#FFFFFF" strokeOpacity="0.32" strokeWidth="1.2" />
-        {/* Passport Spine Highlight */}
-        <path d="M12 10.5V43.5" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="1.5" strokeLinecap="round" />
-        {/* Passport Emblem Globe */}
-        <circle cx="23" cy="23" r="6" stroke={isMuted ? '#E2E8F0' : '#FDE68A'} strokeWidth="1.35" strokeOpacity="0.9" />
-        <ellipse cx="23" cy="23" rx="2.8" ry="6" stroke={isMuted ? '#E2E8F0' : '#FDE68A'} strokeWidth="1.1" strokeOpacity="0.85" />
-        <line x1="17" y1="23" x2="29" y2="23" stroke={isMuted ? '#E2E8F0' : '#FDE68A'} strokeWidth="1.1" strokeOpacity="0.85" />
-        {/* Passport Bottom Micro Bar */}
-        <rect x="17" y="34" width="12" height="2.4" rx="1.2" fill={isMuted ? '#E2E8F0' : '#FDE68A'} fillOpacity="0.85" />
-      </g>
-
-      {/* Front Layer: Glossy Elevated 3D KTP ID Card */}
-      <g transform="rotate(4 39 39)" filter="url(#docCardShadow)">
-        {/* Card 3D Bottom Thickness Rim */}
-        <rect x="18" y="24" width="40" height="29" rx="6" fill={isMuted ? '#CBD5E1' : '#93C5FD'} />
-        {/* Card Main Surface */}
-        <rect x="18" y="21.5" width="40" height="29" rx="6" fill="url(#docKtpCard)" />
-        <rect x="18.6" y="22.1" width="38.8" height="27.8" rx="5.4" stroke="#FFFFFF" strokeWidth="1.2" />
-        {/* Top Medical-Blue Header Strip */}
-        <path d="M18 27.5C18 24.1863 20.6863 21.5 24 21.5H52C55.3137 21.5 58 24.1863 58 27.5V29H18V27.5Z" fill="url(#docKtpHeader)" />
-        {/* Gold Biometric Chip */}
-        <rect x="22" y="33" width="8.5" height="6.5" rx="1.6" fill="url(#docGoldChip)" />
-        {/* Identity Text Lines */}
-        <rect x="22" y="42.5" width="16" height="2.4" rx="1.2" fill={isMuted ? '#94A3B8' : '#3B82F6'} fillOpacity="0.7" />
-        <rect x="22" y="46.2" width="11" height="2" rx="1" fill="#94A3B8" fillOpacity="0.55" />
-        {/* KTP Photo Box */}
-        <rect x="42.5" y="32" width="11.5" height="14.5" rx="2.5" fill={isMuted ? '#CBD5E1' : '#BFDBFE'} />
-        <circle cx="48.25" cy="36.8" r="2.4" fill={isMuted ? '#64748B' : '#1D4ED8'} />
-        <path d="M44.3 44.5C44.8 41.8 46.3 40.6 48.25 40.6C50.2 40.6 51.7 41.8 52.2 44.5" fill={isMuted ? '#64748B' : '#1D4ED8'} />
+      <g className={`li-origin-center ${isActive ? 'li-anim-ticket' : ''}`}>
+        <rect
+          x="3"
+          y="5.4"
+          width="18"
+          height="13.2"
+          rx="2.6"
+          fill="currentColor"
+          mask="url(#stepper-li-ticket-mask)"
+        />
       </g>
     </svg>
   );
 }
 
 /**
- * 3D Pop-Out Icon 2: Sculpted 3D Patient Profile Bust & Medical Identity Slate
+ * Lordicon Step Icon 2 (IDENTITAS): Solid Rounded ID / KTP Card with Transparent Stripe & Chip Cutout
  */
 function Biodata3DIcon({ status }: { status: StepNodeStatus }) {
-  const isMuted = status === 'upcoming';
+  const isActive = status === 'active';
   const isCompleted = status === 'completed';
+  const colorClass = isActive || isCompleted ? 'text-white' : 'text-slate-600';
 
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] overflow-visible"
+      className={`w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] block overflow-visible ${colorClass}`}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="bioPlate" x1="10" y1="12" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor={isMuted ? '#E2E8F0' : '#DBEAFE'} />
-        </linearGradient>
-        <radialGradient id="bioHead3D" cx="38%" cy="30%" r="68%">
-          <stop offset="0%" stopColor={isMuted ? '#E2E8F0' : isCompleted ? '#6EE7B7' : '#93C5FD'} />
-          <stop offset="48%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#2563EB'} />
-          <stop offset="100%" stopColor={isMuted ? '#64748B' : isCompleted ? '#047857' : '#1E3A8A'} />
-        </radialGradient>
-        <linearGradient id="bioBody3D" x1="18" y1="30" x2="46" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#CBD5E1' : isCompleted ? '#34D399' : '#38BDF8'} />
-          <stop offset="55%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#059669' : '#2563EB'} />
-          <stop offset="100%" stopColor={isMuted ? '#64748B' : isCompleted ? '#065F46' : '#1D4ED8'} />
-        </linearGradient>
-        <filter id="bioDrop" x="-20%" y="-20%" width="145%" height="150%">
-          <feDropShadow dx="0" dy="5" stdDeviation="3.5" floodColor="#0F172A" floodOpacity="0.24" />
-        </filter>
+        <mask id="stepper-li-card-mask">
+          <rect width="24" height="24" fill="white" />
+          <rect x="2.5" y="8.8" width="19" height="2.4" fill="black" />
+          <rect x="6.2" y="14.6" width="4.4" height="2" rx="1" fill="black" />
+        </mask>
       </defs>
-
-      {/* Background Sculpted Medical Clipboard / Identity Plate */}
-      <g filter="url(#bioDrop)">
-        <rect x="10" y="18.5" width="44" height="36" rx="9" fill={isMuted ? '#CBD5E1' : isCompleted ? '#A7F3D0' : '#93C5FD'} />
-        <rect x="10" y="16" width="44" height="36" rx="9" fill="url(#bioPlate)" />
-        <rect x="10.7" y="16.7" width="42.6" height="34.6" rx="8.3" stroke="#FFFFFF" strokeWidth="1.4" />
-        {/* Data lines on right side of card */}
-        <rect x="36" y="25" width="13" height="2.8" rx="1.4" fill={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#2563EB'} fillOpacity="0.8" />
-        <rect x="36" y="31" width="10" height="2.4" rx="1.2" fill="#94A3B8" fillOpacity="0.65" />
-        <rect x="36" y="36.5" width="12" height="2.4" rx="1.2" fill="#94A3B8" fillOpacity="0.45" />
-        {/* Mini Medical Cross Accent */}
-        <g transform="translate(41, 42.5)">
-          <rect x="2.2" y="0" width="2.6" height="7" rx="1" fill={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#0EA5E9'} />
-          <rect x="0" y="2.2" width="7" height="2.6" rx="1" fill={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#0EA5E9'} />
-        </g>
-      </g>
-
-      {/* Pop-Out 3D Sculpted User Bust (Breaking above top border!) */}
-      <g filter="url(#bioDrop)">
-        {/* 3D Shoulders Dome */}
-        <path
-          d="M14.5 45.5C15.4 37.8 20.1 33.8 25.5 33.8C30.9 33.8 35.6 37.8 36.5 45.5C36.7 47.2 35.3 48.5 33.6 48.5H17.4C15.7 48.5 14.3 47.2 14.5 45.5Z"
-          fill="url(#bioBody3D)"
+      <g className={`li-origin-center ${isActive ? 'li-anim-card' : ''}`}>
+        <rect
+          x="3"
+          y="5.2"
+          width="18"
+          height="13.6"
+          rx="2.8"
+          fill="currentColor"
+          mask="url(#stepper-li-card-mask)"
         />
-        <path
-          d="M18.2 39.2C20.2 36.6 22.8 35.5 25.5 35.5C28.2 35.5 30.8 36.6 32.8 39.2"
-          stroke="#FFFFFF"
-          strokeOpacity="0.42"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-        {/* 3D Glossy Head Sphere */}
-        <circle cx="25.5" cy="21" r="9.5" fill="url(#bioHead3D)" />
-        {/* Specular Light Highlight on Sphere */}
-        <ellipse cx="22.3" cy="17.5" rx="3.2" ry="1.9" transform="rotate(-25 22.3 17.5)" fill="#FFFFFF" fillOpacity="0.58" />
       </g>
     </svg>
   );
 }
 
 /**
- * 3D Pop-Out Icon 3: Dimensional Medical Calendar + Glossy 3D Vaccine Vial & Syringe
+ * Lordicon Step Icon 3 (VAKSIN & JADWAL): Solid Rounded Calendar with Ring Pegs & 2x3 Twinkling Dot Matrix
  */
 function VaccineSchedule3DIcon({ status }: { status: StepNodeStatus }) {
-  const isMuted = status === 'upcoming';
+  const isActive = status === 'active';
   const isCompleted = status === 'completed';
+  const colorClass = isActive || isCompleted ? 'text-white' : 'text-slate-600';
 
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] overflow-visible"
+      className={`w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] block overflow-visible ${colorClass}`}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="calBody" x1="8" y1="18" x2="46" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor={isMuted ? '#E2E8F0' : '#EFF6FF'} />
-        </linearGradient>
-        <linearGradient id="calTop" x1="8" y1="16" x2="46" y2="27" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#0F3DDE'} />
-          <stop offset="100%" stopColor={isMuted ? '#64748B' : isCompleted ? '#0D9488' : '#0EA5E9'} />
-        </linearGradient>
-        <linearGradient id="syrBarrel" x1="28" y1="10" x2="54" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="50%" stopColor={isMuted ? '#E2E8F0' : '#BAE6FD'} />
-          <stop offset="100%" stopColor={isMuted ? '#CBD5E1' : '#38BDF8'} />
-        </linearGradient>
-        <linearGradient id="syrLiquid" x1="34" y1="18" x2="48" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isMuted ? '#94A3B8' : isCompleted ? '#34D399' : '#06B6D4'} />
-          <stop offset="100%" stopColor={isMuted ? '#64748B' : isCompleted ? '#059669' : '#2563EB'} />
-        </linearGradient>
-        <filter id="vacDrop" x="-20%" y="-20%" width="150%" height="150%">
-          <feDropShadow dx="0" dy="5" stdDeviation="3.5" floodColor="#0F172A" floodOpacity="0.25" />
-        </filter>
+        <mask id="stepper-li-cal-mask">
+          <rect width="24" height="24" fill="white" />
+          <rect x="3.5" y="9.4" width="17" height="1.5" fill="black" />
+          <circle cx="8.2" cy="13.6" r="1.15" fill="black" className={isActive ? 'li-anim-dot-1' : ''} />
+          <circle cx="12" cy="13.6" r="1.15" fill="black" className={isActive ? 'li-anim-dot-2' : ''} />
+          <circle cx="15.8" cy="13.6" r="1.15" fill="black" className={isActive ? 'li-anim-dot-3' : ''} />
+          <circle cx="8.2" cy="17.1" r="1.15" fill="black" className={isActive ? 'li-anim-dot-2' : ''} />
+          <circle cx="12" cy="17.1" r="1.15" fill="black" className={isActive ? 'li-anim-dot-3' : ''} />
+          <circle cx="15.8" cy="17.1" r="1.15" fill="black" className={isActive ? 'li-anim-dot-1' : ''} />
+        </mask>
       </defs>
-
-      {/* Back/Base Layer: 3D Medical Calendar Block */}
-      <g filter="url(#vacDrop)">
-        {/* Calendar Bottom Depth Lip */}
-        <rect x="8" y="21" width="38" height="33" rx="8" fill={isMuted ? '#CBD5E1' : '#93C5FD'} />
-        {/* Calendar Main Body */}
-        <rect x="8" y="18.5" width="38" height="33" rx="8" fill="url(#calBody)" />
-        <rect x="8.6" y="19.1" width="36.8" height="31.8" rx="7.4" stroke="#FFFFFF" strokeWidth="1.2" />
-        {/* Calendar Top Header */}
-        <path d="M8 26.5C8 22.0817 11.5817 18.5 16 18.5H38C42.4183 18.5 46 22.0817 46 26.5V28.5H8V26.5Z" fill="url(#calTop)" />
-        {/* 3D Calendar Rings */}
-        <rect x="15.5" y="14" width="4" height="8.5" rx="2" fill={isMuted ? '#64748B' : '#1E293B'} />
-        <rect x="34.5" y="14" width="4" height="8.5" rx="2" fill={isMuted ? '#64748B' : '#1E293B'} />
-        {/* Calendar Date Grid Dots */}
-        <rect x="14" y="33" width="6.5" height="5" rx="1.5" fill={isMuted ? '#CBD5E1' : '#BFDBFE'} />
-        <rect x="23.5" y="33" width="6.5" height="5" rx="1.5" fill={isMuted ? '#94A3B8' : isCompleted ? '#10B981' : '#2563EB'} />
-        <rect x="33" y="33" width="6.5" height="5" rx="1.5" fill={isMuted ? '#CBD5E1' : '#BFDBFE'} />
-        <rect x="14" y="41" width="6.5" height="5" rx="1.5" fill={isMuted ? '#CBD5E1' : '#DBEAFE'} />
-        <rect x="23.5" y="41" width="6.5" height="5" rx="1.5" fill={isMuted ? '#CBD5E1' : '#DBEAFE'} />
-      </g>
-
-      {/* Pop-Out Front Layer: Glossy 3D Angled Medical Syringe (Hero Banner Signature) */}
-      <g transform="translate(39 27) rotate(42)" filter="url(#vacDrop)">
-        {/* Plunger Top Handle */}
-        <rect x="-5.5" y="-22" width="11" height="3.2" rx="1.6" fill={isMuted ? '#64748B' : '#1E40AF'} />
-        {/* Plunger Rod */}
-        <rect x="-1.8" y="-19" width="3.6" height="8.5" fill={isMuted ? '#CBD5E1' : '#E0F2FE'} />
-        {/* Barrel Flange */}
-        <rect x="-8" y="-11.5" width="16" height="3" rx="1.5" fill="#FFFFFF" />
-        {/* Glass Syringe Barrel */}
-        <rect x="-5.8" y="-8.5" width="11.6" height="23" rx="3" fill="url(#syrBarrel)" stroke="#FFFFFF" strokeWidth="1.1" />
-        {/* Glowing Blue/Cyan Vaccine Serum Inside */}
-        <rect x="-4.1" y="-1" width="8.2" height="14" rx="1.8" fill="url(#syrLiquid)" />
-        {/* Glass Specular Streak */}
-        <rect x="-3.4" y="-6.5" width="2" height="18.5" rx="1" fill="#FFFFFF" fillOpacity="0.65" />
-        {/* Measurement Tick Marks */}
-        <line x1="1.8" y1="-4" x2="4.6" y2="-4" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="1" strokeLinecap="round" />
-        <line x1="1.8" y1="0.5" x2="4.6" y2="0.5" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="1" strokeLinecap="round" />
-        <line x1="1.8" y1="5" x2="4.6" y2="5" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="1" strokeLinecap="round" />
-        {/* Hub & Needle */}
-        <path d="M-2.6 14.5H2.6L1.7 18.2H-1.7L-2.6 14.5Z" fill={isMuted ? '#64748B' : '#0284C7'} />
-        <line x1="0" y1="18.2" x2="0" y2="25.5" stroke={isMuted ? '#64748B' : '#334155'} strokeWidth="1.5" strokeLinecap="round" />
+      <g className={`li-origin-center ${isActive ? 'li-anim-calendar' : ''}`}>
+        <rect x="7.5" y="3" width="2.2" height="3.6" rx="1.1" fill="currentColor" />
+        <rect x="14.3" y="3" width="2.2" height="3.6" rx="1.1" fill="currentColor" />
+        <rect
+          x="3.8"
+          y="5.2"
+          width="16.4"
+          height="15.3"
+          rx="3"
+          fill="currentColor"
+          mask="url(#stepper-li-cal-mask)"
+        />
       </g>
     </svg>
   );
@@ -570,13 +461,21 @@ export default function RegistrationStepper3D({
                       }`}
                     />
 
-                    {/* 3D Pop-Out Icon Breaking Out Above Top Rim (Hero Banner Style) */}
+                    {/* Precisely Centered 3D Travel Sticker Icon Inside Pedestal Card */}
                     <div
-                      className={`relative z-10 -mt-3 sm:-mt-3.5 transition-transform duration-300 ${
-                        isActive ? 'animate-stepper-pop-float scale-110' : isCompleted ? 'scale-105' : 'scale-95 opacity-85'
+                      className={`relative z-10 flex items-center justify-center transition-transform duration-300 ${
+                        isActive ? 'scale-105' : isCompleted ? 'scale-100' : 'scale-95 opacity-90'
                       }`}
                     >
-                      {renderStepIcon(item.id, status)}
+                      <div
+                        data-testid={`stepper-icon-motion-${item.id}`}
+                        data-floating={isActive ? 'true' : 'false'}
+                        className={`flex items-center justify-center ${
+                          isActive ? 'animate-stepper-pop-float' : ''
+                        }`}
+                      >
+                        {renderStepIcon(item.id, status)}
+                      </div>
                     </div>
                   </div>
 

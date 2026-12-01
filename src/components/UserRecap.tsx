@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Search, Download, RefreshCw, FileText } from 'lucide-react';
+import { Users, Search, Download, RefreshCw, FileText } from './TravelStickerIcons';
 import type { Booking } from '../store/AppContext';
 export default function UserRecap({ bookings, onOpenBooking }: { bookings: Booking[]; onOpenBooking: (booking: Booking) => void }) {
   const [users, setUsers] = useState<any[]>([]);

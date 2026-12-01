@@ -6,7 +6,7 @@ import {
   AlertCircle, ShieldCheck, ClipboardCheck, ArrowRight, 
   Check, Share2, Users, FileCheck2, Sparkles, ExternalLink,
   Settings
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import PermohonanVaksinDoc from '../components/documents/PermohonanVaksinDoc';
 import InformedConsentDoc from '../components/documents/InformedConsentDoc';
 import SkriningVaksinDoc from '../components/documents/SkriningVaksinDoc';

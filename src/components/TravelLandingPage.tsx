@@ -22,7 +22,7 @@ import {
   FileText,
   QrCode,
   ChevronDown
-} from 'lucide-react';
+} from './TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
 
 export function TravelLandingPage() {
@@ -457,8 +457,8 @@ export function TravelLandingPage() {
           
           {/* Feature 1: Layanan Vaksinasi Internasional */}
           <div className="bg-[#0038D1] rounded-3xl p-6 shadow-[0_16px_36px_rgba(0,56,209,0.25)] border border-white/10 flex flex-col items-start gap-4 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
-              <Syringe size={26} strokeWidth={2.5} className="text-slate-950" />
+            <div className="w-15 h-15 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
+              <Syringe size={32} strokeWidth={2.5} className="text-slate-950" />
             </div>
             <div>
               <h3 className="text-base font-black text-white tracking-tight">Layanan Vaksinasi Internasional</h3>
@@ -470,8 +470,8 @@ export function TravelLandingPage() {
 
           {/* Feature 2: Skrining Medis & Keselamatan */}
           <div className="bg-[#0038D1] rounded-3xl p-6 shadow-[0_16px_36px_rgba(0,56,209,0.25)] border border-white/10 flex flex-col items-start gap-4 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
-              <Stethoscope size={26} strokeWidth={2.5} className="text-slate-950" />
+            <div className="w-15 h-15 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
+              <Stethoscope size={32} strokeWidth={2.5} className="text-slate-950" />
             </div>
             <div>
               <h3 className="text-base font-black text-white tracking-tight">Skrining Medis & Keselamatan</h3>
@@ -483,8 +483,8 @@ export function TravelLandingPage() {
 
           {/* Feature 3: Pendaftaran & Jadwal Online */}
           <div className="bg-[#0038D1] rounded-3xl p-6 shadow-[0_16px_36px_rgba(0,56,209,0.25)] border border-white/10 flex flex-col items-start gap-4 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
-              <CalendarCheck size={26} strokeWidth={2.5} className="text-slate-950" />
+            <div className="w-15 h-15 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
+              <CalendarCheck size={32} strokeWidth={2.5} className="text-slate-950" />
             </div>
             <div>
               <h3 className="text-base font-black text-white tracking-tight">Pendaftaran & Jadwal Online</h3>
@@ -496,8 +496,8 @@ export function TravelLandingPage() {
 
           {/* Feature 4: Sertifikat Vaksinasi E-ICV */}
           <div className="bg-[#0038D1] rounded-3xl p-6 shadow-[0_16px_36px_rgba(0,56,209,0.25)] border border-white/10 flex flex-col items-start gap-4 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
-              <CheckCircle2 size={26} strokeWidth={2.5} className="text-slate-950" />
+            <div className="w-15 h-15 rounded-2xl bg-[#A7FF00] flex items-center justify-center shadow-md shadow-[#A7FF00]/25 group-hover:scale-110 transition-transform">
+              <FileCheck2 size={32} strokeWidth={2.5} className="text-slate-950" />
             </div>
             <div>
               <h3 className="text-base font-black text-white tracking-tight">Sertifikat Vaksinasi E-ICV</h3>
@@ -790,7 +790,7 @@ export function TravelLandingPage() {
 
                 <div className="mt-2 h-12 flex flex-col justify-start">
                   <h3 className="text-lg font-black text-slate-900 leading-tight">Vaksin Meningitis</h3>
-                  <p className="text-[11px] text-slate-500 font-medium mt-0.5 leading-snug">Meningokokus ACWY (Menveo / Quadrivalent)</p>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5 leading-snug">Meningokokus ACWY (Menivax ACWY / Quadrivalent)</p>
                 </div>
 
                 <div className="my-3 pb-2.5 border-b border-slate-100">
@@ -1053,7 +1053,7 @@ export function TravelLandingPage() {
           {/* Step 1: Pendaftaran Online */}
           <div className="flex flex-col items-center text-center relative group">
             <div className="w-20 h-20 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 shadow-sm group-hover:scale-110 transition-transform mb-4 text-[#0038D1]">
-              <CalendarCheck size={32} strokeWidth={2.2} />
+              <CalendarCheck size={42} strokeWidth={2.2} />
             </div>
             <h4 className="text-sm font-black text-slate-900">1. Pendaftaran Online</h4>
             <p className="text-xs text-slate-500 font-medium mt-1.5 max-w-[220px] leading-relaxed">
@@ -1064,7 +1064,7 @@ export function TravelLandingPage() {
           {/* Step 2: Skrining Kesehatan */}
           <div className="flex flex-col items-center text-center relative group">
             <div className="w-20 h-20 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 shadow-sm group-hover:scale-110 transition-transform mb-4 text-[#0038D1]">
-              <Stethoscope size={32} strokeWidth={2.2} />
+              <Stethoscope size={42} strokeWidth={2.2} />
             </div>
             <h4 className="text-sm font-black text-slate-900">2. Skrining Kesehatan</h4>
             <p className="text-xs text-slate-500 font-medium mt-1.5 max-w-[220px] leading-relaxed">
@@ -1075,7 +1075,7 @@ export function TravelLandingPage() {
           {/* Step 3: Pelayanan Vaksinasi */}
           <div className="flex flex-col items-center text-center relative group">
             <div className="w-20 h-20 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 shadow-sm group-hover:scale-110 transition-transform mb-4 text-[#0038D1]">
-              <Syringe size={32} strokeWidth={2.2} />
+              <Syringe size={42} strokeWidth={2.2} />
             </div>
             <h4 className="text-sm font-black text-slate-900">3. Pelayanan Vaksinasi</h4>
             <p className="text-xs text-slate-500 font-medium mt-1.5 max-w-[220px] leading-relaxed">
@@ -1086,7 +1086,7 @@ export function TravelLandingPage() {
           {/* Step 4: Sertifikat Vaksinasi */}
           <div className="flex flex-col items-center text-center relative group">
             <div className="w-20 h-20 rounded-3xl bg-sky-50 flex items-center justify-center border border-sky-100 shadow-sm group-hover:scale-110 transition-transform mb-4 text-[#0038D1]">
-              <FileCheck2 size={32} strokeWidth={2.2} />
+              <FileCheck2 size={42} strokeWidth={2.2} />
             </div>
             <h4 className="text-sm font-black text-slate-900">4. Sertifikat Vaksinasi</h4>
             <p className="text-xs text-slate-500 font-medium mt-1.5 max-w-[220px] leading-relaxed">

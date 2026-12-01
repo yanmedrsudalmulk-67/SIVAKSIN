@@ -7,7 +7,7 @@ import {
   BriefcaseMedical, Layers, CheckCheck, Database, PackagePlus,
   Edit2, Trash2, RotateCcw, RefreshCw, Sparkles, History, FileText,
   Eye, Filter, CalendarDays, ChevronDown, CheckCircle
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { 
   AnaphylacticItem, 
   AnaphylacticFormMeta, 

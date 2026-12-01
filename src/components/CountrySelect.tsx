@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, Globe, X } from 'lucide-react';
+import { Search, ChevronDown, Check, Globe, X } from './TravelStickerIcons';
 import { ALL_COUNTRIES, Country } from '../constants/countries';
 
 interface CountrySelectProps {

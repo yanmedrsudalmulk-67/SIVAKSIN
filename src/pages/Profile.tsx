@@ -7,7 +7,7 @@ import {
   Image as ImageIcon, Sparkles, RefreshCw, Check, AlertCircle, Trash2,
   Syringe, Plus, Edit3, Search, SlidersHorizontal, X, ArrowUpRight,
   Award, ArrowLeft
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { uploadFileToSupabase } from '../services/supabaseStorageService';

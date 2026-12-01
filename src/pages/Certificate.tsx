@@ -19,7 +19,7 @@ import {
   Printer,
   Sparkles,
   BookOpenCheck,
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
 import {
   getVisibleCertificateBookings,

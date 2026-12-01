@@ -5,7 +5,7 @@ import {
   Clock, CreditCard, User, FileText, Phone, Plane, ChevronDown, 
   Check, Loader2, Syringe, AlertCircle, Sparkles, Building, MapPin, 
   Briefcase, Mail, Hash, FileCheck2, ArrowLeft, ArrowRight, RefreshCw
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/AppContext';
 import { uploadFileToSupabase } from '../services/supabaseStorageService';
@@ -612,8 +612,8 @@ export default function Register() {
                         </div>
                       ) : (
                         <div className="relative z-0 flex flex-col items-center text-center">
-                          <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2.5 text-blue-500 group-hover:scale-105 transition-all">
-                            <UploadCloud size={28} />
+                          <div className="w-16 h-16 bg-white shadow-sm border border-slate-100 rounded-2xl flex items-center justify-center mb-3 text-blue-500 group-hover:scale-105 transition-all">
+                            <CreditCard size={34} />
                           </div>
                           <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload KTP</span>
                           <span className="text-[11px] font-medium text-slate-400">Format JPG, PNG, WEBP, atau PDF (Maks. 8MB)</span>
@@ -692,8 +692,8 @@ export default function Register() {
                         </div>
                       ) : (
                         <div className="relative z-0 flex flex-col items-center text-center">
-                          <div className="w-14 h-14 bg-white shadow-xs border border-slate-100 rounded-full flex items-center justify-center mb-2.5 text-slate-400 group-hover:text-blue-500 transition-all">
-                            <UploadCloud size={28} />
+                          <div className="w-16 h-16 bg-white shadow-sm border border-slate-100 rounded-2xl flex items-center justify-center mb-3 text-slate-400 group-hover:scale-105 transition-all">
+                            <FileText size={34} />
                           </div>
                           <span className="text-[13px] font-extrabold text-slate-700 mb-0.5">Klik atau tap untuk upload Passport</span>
                           <span className="text-[11px] font-medium text-slate-400">Halaman biodata passport yang masih berlaku</span>

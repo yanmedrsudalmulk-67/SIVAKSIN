@@ -13,7 +13,7 @@ import {
   Bell,
   Plane,
   Settings
-} from 'lucide-react';
+} from './TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
 
 export function TravelNavbar() {

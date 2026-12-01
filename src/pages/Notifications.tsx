@@ -4,7 +4,7 @@ import {
   Bell, CheckCircle2, AlertTriangle, FileText, ArrowLeft, Trash2, 
   UploadCloud, ExternalLink, RefreshCw, Clock, Check, ChevronRight,
   ShieldAlert, Info, Sparkles, X, Loader2
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore, AppNotification } from '../store/AppContext';
 import { uploadFileToSupabase } from '../services/supabaseStorageService';

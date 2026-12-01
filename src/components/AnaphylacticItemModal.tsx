@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { X, Save, Plus, Edit2, PackagePlus, AlertCircle, Calendar, Hash, Check } from 'lucide-react';
+import { X, Save, Plus, Edit2, PackagePlus, AlertCircle, Calendar, Hash, Check } from './TravelStickerIcons';
 import { AnaphylacticItem } from '../constants/anaphylacticData';
 
 interface AnaphylacticItemModalProps {

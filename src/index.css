@@ -129,10 +129,10 @@ body::-webkit-scrollbar,
 /* 3D Pop-Out Stepper & Electric Conduit Animations */
 @keyframes stepperPopFloat {
   0%, 100% {
-    transform: translateY(0px) rotate(0deg);
+    transform: translateY(2.5px) rotate(0deg);
   }
   50% {
-    transform: translateY(-4px) rotate(-1deg);
+    transform: translateY(-3.5px) rotate(-1.2deg);
   }
 }
 
@@ -253,6 +253,319 @@ body::-webkit-scrollbar,
   animation: electricReadyShimmer 2.4s ease-in-out infinite;
 }
 
+/* ============================================================================
+   LORDICON "TRAVEL ICON GROUP" LOTTIE-STYLE MICRO-ANIMATION SYSTEM
+   Crisp periodic flourish + calm rest cadence (exact Lordicon loop-delay feel)
+   ============================================================================ */
+
+.li-svg-root {
+  overflow: visible;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.li-svg-root:hover {
+  transform: scale(1.09);
+}
+
+.li-origin-center {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.li-origin-bottom {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+}
+
+.li-origin-top {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+}
+
+/* 1. MapPin pendulum wiggle from bottom tip + checkmark draw */
+@keyframes liPinWiggle {
+  0%, 62%, 100% { transform: rotate(0deg) translateY(0); }
+  10% { transform: rotate(-14deg) translateY(-1.2px); }
+  22% { transform: rotate(12deg) translateY(-1.5px); }
+  34% { transform: rotate(-7deg) translateY(-0.5px); }
+  46% { transform: rotate(4deg) translateY(0); }
+}
+.li-anim-pin { animation: liPinWiggle 3.4s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+
+@keyframes liCheckPop {
+  0%, 62%, 100% { stroke-dashoffset: 0; opacity: 1; }
+  12% { stroke-dashoffset: 18; opacity: 0.25; }
+  38% { stroke-dashoffset: 0; opacity: 1; }
+}
+.li-anim-check {
+  stroke-dasharray: 18;
+  animation: liCheckPop 3.4s ease-out infinite;
+}
+
+/* 2. Plane Takeoff diagonal climb & smooth wrap-back */
+@keyframes liPlaneTakeoff {
+  0%, 58%, 100% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+  14% { transform: translate(-1.2px, 0.8px) rotate(-4deg); opacity: 1; }
+  32% { transform: translate(8px, -6px) rotate(-10deg); opacity: 0; }
+  33% { transform: translate(-8px, 4.5px) rotate(-4deg); opacity: 0; }
+  48% { transform: translate(0.8px, -0.4px) rotate(1deg); opacity: 1; }
+}
+.li-anim-plane-takeoff { animation: liPlaneTakeoff 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+/* 3. Plane Landing glide down with bounce */
+@keyframes liPlaneLand {
+  0%, 58%, 100% { transform: translate(0px, 0px) rotate(0deg); opacity: 1; }
+  12% { transform: translate(-5px, -4px) rotate(8deg); opacity: 0.15; }
+  34% { transform: translate(1.2px, 0.8px) rotate(-3deg); opacity: 1; }
+  44% { transform: translate(0px, -0.8px) rotate(1deg); opacity: 1; }
+}
+.li-anim-plane-land { animation: liPlaneLand 3.8s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+
+/* 4. Home elastic scale bounce */
+@keyframes liHomePop {
+  0%, 58%, 100% { transform: scale(1, 1); }
+  14% { transform: scale(1.12, 0.86); }
+  28% { transform: scale(0.92, 1.12) translateY(-1.2px); }
+  42% { transform: scale(1.04, 0.97); }
+}
+.li-anim-home { animation: liHomePop 3.6s cubic-bezier(0.34, 1.5, 0.64, 1) infinite; }
+
+/* 5. HelpCircle (?) solid circle tilt & pop */
+@keyframes liHelpWobble {
+  0%, 58%, 100% { transform: rotate(0deg) scale(1); }
+  12% { transform: rotate(-16deg) scale(1.08); }
+  26% { transform: rotate(14deg) scale(1.08); }
+  38% { transform: rotate(-6deg) scale(1.02); }
+}
+.li-anim-help { animation: liHelpWobble 3.5s cubic-bezier(0.34, 1.5, 0.64, 1) infinite; }
+
+/* 6. Globe / Language wave bob */
+@keyframes liGlobeWave {
+  0%, 58%, 100% { transform: translateY(0) rotate(0deg); }
+  16% { transform: translateY(-2px) rotate(-8deg); }
+  34% { transform: translateY(1px) rotate(8deg); }
+  46% { transform: translateY(-0.5px) rotate(0deg); }
+}
+.li-anim-globe { animation: liGlobeWave 3.8s ease-in-out infinite; }
+
+/* 7. Rolling Suitcase diagonal pull-tilt (signature Lordicon suitcase animation!) */
+@keyframes liSuitcaseRoll {
+  0%, 60%, 100% { transform: rotate(0deg) translate(0, 0); }
+  16% { transform: rotate(-28deg) translate(-1px, -1.5px); }
+  34% { transform: rotate(-22deg) translate(1.2px, -1px); }
+  48% { transform: rotate(6deg) translate(0, 0); }
+}
+.li-anim-suitcase { animation: liSuitcaseRoll 3.6s cubic-bezier(0.34, 1.45, 0.64, 1) infinite; }
+
+/* 8. Briefcase pendulum bag swing from handle */
+@keyframes liBriefcaseSwing {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  14% { transform: rotate(-14deg); }
+  30% { transform: rotate(12deg); }
+  44% { transform: rotate(-5deg); }
+}
+.li-anim-briefcase { animation: liBriefcaseSwing 3.4s ease-in-out infinite; }
+
+/* 9. Calendar squash/flip + sequential dot twinkle */
+@keyframes liCalendarFlip {
+  0%, 58%, 100% { transform: scale(1, 1) rotate(0deg); }
+  14% { transform: scale(1.08, 0.88) rotate(-3deg); }
+  28% { transform: scale(0.95, 1.09) translateY(-1.2px) rotate(2deg); }
+  42% { transform: scale(1.02, 0.98) rotate(0deg); }
+}
+.li-anim-calendar { animation: liCalendarFlip 3.6s cubic-bezier(0.34, 1.45, 0.64, 1) infinite; }
+
+@keyframes liDotTwinkle {
+  0%, 60%, 100% { opacity: 1; }
+  20% { opacity: 0.2; }
+  40% { opacity: 1; }
+}
+.li-anim-dot-1 { animation: liDotTwinkle 3.6s ease-in-out infinite 0.1s; }
+.li-anim-dot-2 { animation: liDotTwinkle 3.6s ease-in-out infinite 0.25s; }
+.li-anim-dot-3 { animation: liDotTwinkle 3.6s ease-in-out infinite 0.4s; }
+
+/* 10. Info (i) stem sweep rotation */
+@keyframes liInfoSpin {
+  0%, 58%, 100% { transform: rotate(0deg) scale(1); }
+  18% { transform: rotate(-22deg) scale(1.08); }
+  38% { transform: rotate(18deg) scale(1.05); }
+  50% { transform: rotate(0deg) scale(1); }
+}
+.li-anim-info { animation: liInfoSpin 3.8s cubic-bezier(0.34, 1.5, 0.64, 1) infinite; }
+
+/* 11. CreditCard / KTP swipe tilt */
+@keyframes liCardSwipe {
+  0%, 60%, 100% { transform: rotate(0deg) translateY(0); }
+  16% { transform: rotate(-16deg) translateY(-1.8px); }
+  34% { transform: rotate(9deg) translateY(-0.5px); }
+  48% { transform: rotate(-3deg) translateY(0); }
+}
+.li-anim-card { animation: liCardSwipe 3.5s cubic-bezier(0.34, 1.45, 0.64, 1) infinite; }
+
+/* 12. Boarding Pass Ticket snap-tilt (signature Lordicon ticket motion!) */
+@keyframes liTicketTilt {
+  0%, 60%, 100% { transform: rotate(0deg) scale(1); }
+  15% { transform: rotate(-15deg) scale(1.07); }
+  32% { transform: rotate(11deg) scale(1.05); }
+  46% { transform: rotate(-4deg) scale(1); }
+}
+.li-anim-ticket { animation: liTicketTilt 3.5s cubic-bezier(0.34, 1.45, 0.64, 1) infinite; }
+
+/* 13. Syringe plunger press & droplet pop */
+@keyframes liSyringePush {
+  0%, 58%, 100% { transform: translate(0px, 0px); }
+  22% { transform: translate(-2.6px, 2.6px); }
+  40% { transform: translate(0.5px, -0.5px); }
+}
+.li-anim-syringe { animation: liSyringePush 3.6s ease-in-out infinite; }
+
+@keyframes liDropletPop {
+  0%, 24%, 64%, 100% { opacity: 0; transform: scale(0.3) translate(0, 0); }
+  36% { opacity: 1; transform: scale(1.15) translate(-1px, 1px); }
+  54% { opacity: 0; transform: scale(0.8) translate(-2.5px, 2.5px); }
+}
+.li-anim-droplet { animation: liDropletPop 3.6s ease-out infinite; }
+
+/* 14. Stethoscope heartbeat double-pulse */
+@keyframes liStethoPulse {
+  0%, 55%, 100% { transform: scale(1); }
+  12% { transform: scale(1.24); }
+  22% { transform: scale(0.95); }
+  32% { transform: scale(1.18); }
+  44% { transform: scale(1); }
+}
+.li-anim-stetho { animation: liStethoPulse 3.4s ease-in-out infinite; }
+
+/* 15. Shield elastic pop */
+@keyframes liShieldPop {
+  0%, 60%, 100% { transform: scale(1) rotate(0deg); }
+  16% { transform: scale(1.12) rotate(-5deg); }
+  32% { transform: scale(0.96) rotate(4deg); }
+  46% { transform: scale(1.04) rotate(0deg); }
+}
+.li-anim-shield { animation: liShieldPop 3.6s cubic-bezier(0.34, 1.5, 0.64, 1) infinite; }
+
+/* 16. Bell classic ring swing */
+@keyframes liBellRing {
+  0%, 56%, 100% { transform: rotate(0deg); }
+  10% { transform: rotate(-18deg); }
+  20% { transform: rotate(16deg); }
+  30% { transform: rotate(-12deg); }
+  40% { transform: rotate(8deg); }
+  48% { transform: rotate(-3deg); }
+}
+.li-anim-bell { animation: liBellRing 3.4s ease-in-out infinite; }
+
+/* 17. Gear mechanical quarter turn */
+@keyframes liGearSpin {
+  0%, 58%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(90deg); }
+  48% { transform: rotate(75deg); }
+}
+.li-anim-gear { animation: liGearSpin 4.2s cubic-bezier(0.34, 1.35, 0.64, 1) infinite; }
+
+/* 18. Clock hand sweep */
+@keyframes liClockHand {
+  0%, 56%, 100% { transform: rotate(0deg); }
+  42% { transform: rotate(360deg); }
+}
+.li-anim-clock { animation: liClockHand 4.0s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+
+/* 19. Cloud / Upload / Download bobbing arrow */
+@keyframes liCloudArrow {
+  0%, 58%, 100% { transform: translateY(0px); }
+  20% { transform: translateY(-2.4px); }
+  38% { transform: translateY(1px); }
+}
+.li-anim-cloud-arrow { animation: liCloudArrow 3.2s ease-in-out infinite; }
+
+/* 20. Search orbital scan */
+@keyframes liSearchScan {
+  0%, 60%, 100% { transform: rotate(0deg) translate(0, 0); }
+  16% { transform: rotate(-14deg) translate(-1px, -1px); }
+  36% { transform: rotate(10deg) translate(1px, 0.5px); }
+}
+.li-anim-search { animation: liSearchScan 3.6s ease-in-out infinite; }
+
+/* 21. Sparkles / Star twinkle */
+@keyframes liSparkleTwinkle {
+  0%, 58%, 100% { transform: scale(1) rotate(0deg); }
+  18% { transform: scale(1.18) rotate(14deg); }
+  36% { transform: scale(0.92) rotate(-8deg); }
+}
+.li-anim-sparkle { animation: liSparkleTwinkle 3.2s ease-in-out infinite; }
+
+/* 22. User friendly nod */
+@keyframes liUserNod {
+  0%, 60%, 100% { transform: translateY(0); }
+  18% { transform: translateY(-1.8px); }
+  32% { transform: translateY(0.8px); }
+  44% { transform: translateY(-0.6px); }
+}
+.li-anim-user { animation: liUserNod 3.6s ease-in-out infinite; }
+
+/* 23. Phone ring shake */
+@keyframes liPhoneRing {
+  0%, 54%, 100% { transform: rotate(0deg); }
+  10% { transform: rotate(-14deg); }
+  18% { transform: rotate(14deg); }
+  26% { transform: rotate(-12deg); }
+  34% { transform: rotate(10deg); }
+  42% { transform: rotate(-4deg); }
+}
+.li-anim-phone { animation: liPhoneRing 3.4s ease-in-out infinite; }
+
+/* 24. Trash lid flip */
+@keyframes liTrashLid {
+  0%, 60%, 100% { transform: rotate(0deg) translateY(0); }
+  20% { transform: rotate(-16deg) translateY(-1.5px); }
+  42% { transform: rotate(0deg) translateY(0); }
+}
+.li-anim-trash { animation: liTrashLid 3.6s ease-in-out infinite; }
+
+/* 25. Pencil scribble wiggle */
+@keyframes liPencilWrite {
+  0%, 60%, 100% { transform: rotate(0deg) translate(0, 0); }
+  14% { transform: rotate(-10deg) translate(-1px, 0.5px); }
+  28% { transform: rotate(6deg) translate(1px, -0.5px); }
+  42% { transform: rotate(-6deg) translate(0, 0); }
+}
+.li-anim-pencil { animation: liPencilWrite 3.4s ease-in-out infinite; }
+
+/* 26. Eye smooth blink */
+@keyframes liEyeBlink {
+  0%, 52%, 66%, 100% { transform: scaleY(1); }
+  59% { transform: scaleY(0.15); }
+}
+.li-anim-eye { animation: liEyeBlink 4.0s ease-in-out infinite; }
+
+/* 27. QR scan bar */
+@keyframes liQrScan {
+  0%, 100% { transform: translateY(-5px); opacity: 0.2; }
+  25%, 75% { opacity: 1; }
+  50% { transform: translateY(5px); opacity: 1; }
+}
+.li-anim-qr { animation: liQrScan 3.2s ease-in-out infinite; }
+
+/* 28. Lock shackle click */
+@keyframes liLockClick {
+  0%, 60%, 100% { transform: translateY(0); }
+  18% { transform: translateY(-2px); }
+  36% { transform: translateY(0.4px); }
+}
+.li-anim-lock { animation: liLockClick 3.8s cubic-bezier(0.34, 1.5, 0.64, 1) infinite; }
+
+/* 29. General gentle elastic pop */
+@keyframes liGentlePop {
+  0%, 60%, 100% { transform: scale(1); }
+  20% { transform: scale(1.1); }
+  40% { transform: scale(0.96); }
+}
+.li-anim-pop { animation: liGentlePop 3.6s cubic-bezier(0.34, 1.45, 0.64, 1) infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-stepper-pop-float,
   .animate-electric-bolt-sweep,
@@ -260,7 +573,41 @@ body::-webkit-scrollbar,
   .animate-electric-current-flow,
   .animate-electric-spark-fast,
   .animate-electric-spark-loop,
-  .animate-electric-ready {
+  .animate-electric-ready,
+  .li-anim-pin,
+  .li-anim-check,
+  .li-anim-plane-takeoff,
+  .li-anim-plane-land,
+  .li-anim-home,
+  .li-anim-help,
+  .li-anim-globe,
+  .li-anim-suitcase,
+  .li-anim-briefcase,
+  .li-anim-calendar,
+  .li-anim-dot-1,
+  .li-anim-dot-2,
+  .li-anim-dot-3,
+  .li-anim-info,
+  .li-anim-card,
+  .li-anim-ticket,
+  .li-anim-syringe,
+  .li-anim-droplet,
+  .li-anim-stetho,
+  .li-anim-shield,
+  .li-anim-bell,
+  .li-anim-gear,
+  .li-anim-clock,
+  .li-anim-cloud-arrow,
+  .li-anim-search,
+  .li-anim-sparkle,
+  .li-anim-user,
+  .li-anim-phone,
+  .li-anim-trash,
+  .li-anim-pencil,
+  .li-anim-eye,
+  .li-anim-qr,
+  .li-anim-lock,
+  .li-anim-pop {
     animation: none !important;
   }
 }

@@ -7,7 +7,7 @@ import {
   CheckCircle2, Clock, AlertCircle, Edit3, Trash2, X, Save, Sparkles, Loader2,
   Eye, MessageSquare, AlertTriangle, CheckCheck, ZoomIn, Send, FileCheck, FileWarning,
   Upload, FileCheck2, ShieldCheck, Plane, MapPin, HeartPulse, Award
-} from 'lucide-react';
+} from '../components/TravelStickerIcons';
 import { useNavigate } from 'react-router-dom';
 import { uploadFileToSupabase } from '../services/supabaseStorageService';
 import PermohonanVaksinDoc from '../components/documents/PermohonanVaksinDoc';
