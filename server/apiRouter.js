@@ -527,14 +527,25 @@ export async function handleLocalApi(req, res, next) {
           };
 
           if (savedIdx !== -1) {
-            // Merge so older-page edits (not in first 15 rows of syncFromApiik) also update immediately in local DB
-            freshDb.daily_usage_reports[savedIdx] = {
-              ...freshDb.daily_usage_reports[savedIdx],
-              ...syncedFields,
-              updated_at: freshDb.daily_usage_reports[savedIdx].updated_at > syncedFields.updated_at
-                ? freshDb.daily_usage_reports[savedIdx].updated_at
-                : syncedFields.updated_at,
-            };
+            const freshRow = freshDb.daily_usage_reports[savedIdx];
+            const authoritativeOnlineId = extractOnlineId(freshRow) || finalOnlineId;
+            // Remove temporary non-APIIK row if APIIK assigned a real online_id
+            if (authoritativeOnlineId && candidateReport.id !== `rep_${authoritativeOnlineId}`) {
+              freshDb.daily_usage_reports = freshDb.daily_usage_reports.filter(r => r.id !== candidateReport.id);
+              savedIdx = freshDb.daily_usage_reports.findIndex(r => extractOnlineId(r) === String(authoritativeOnlineId));
+            }
+            if (savedIdx !== -1) {
+              const targetRow = freshDb.daily_usage_reports[savedIdx];
+              freshDb.daily_usage_reports[savedIdx] = {
+                ...targetRow,
+                ...syncedFields,
+                ...(authoritativeOnlineId ? { id: `rep_${authoritativeOnlineId}`, online_id: String(authoritativeOnlineId) } : {}),
+                ...(targetRow.raw_date ? { raw_date: targetRow.raw_date } : {}),
+                updated_at: targetRow.updated_at && targetRow.updated_at >= syncedFields.updated_at
+                  ? targetRow.updated_at
+                  : syncedFields.updated_at,
+              };
+            }
           } else {
             freshDb.daily_usage_reports.unshift(syncedFields);
             savedIdx = 0;
@@ -547,6 +558,7 @@ export async function handleLocalApi(req, res, next) {
             (finalOnlineId && extractOnlineId(r) === String(finalOnlineId)) ||
             (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
           ) || syncedFields;
+          const displayOnlineId = extractOnlineId(finalReport) || finalOnlineId;
 
           return sendJson(pushRes.action === 'created' ? 201 : 200, {
             success: true,
@@ -554,8 +566,8 @@ export async function handleLocalApi(req, res, next) {
             apiikSynced: true,
             apiikAction: pushRes.action,
             apiikMessage: pushRes.action === 'created'
-              ? 'Laporan baru berhasil dibuat & tersinkronisasi 2 arah ke Web APIIK BKK Bandung!'
-              : `Perubahan berhasil disimpan & tersinkronisasi ke Web APIIK BKK (ID #${finalOnlineId})!`,
+              ? `Laporan baru berhasil dibuat & tersinkronisasi 2 arah ke Web APIIK BKK Bandung${displayOnlineId ? ` (ID #${displayOnlineId})` : ''}!`
+              : `Perubahan berhasil disimpan & tersinkronisasi ke Web APIIK BKK${displayOnlineId ? ` (ID #${displayOnlineId})` : ''}!`,
             dailyReports: freshDb.daily_usage_reports,
             vaccines: freshDb.vaccines,
             eicvStock: freshDb.app_settings?.eicv_stock,
