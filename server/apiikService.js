@@ -8,11 +8,47 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.join(__dirname, '..', 'data', 'sivaksin_db.json');
 
+const APIIK_BASE_URL = 'https://apiik.bkkbandung.net';
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+
 // Indonesian month map
 const MONTHS = {
   'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04', 'mei': '05', 'jun': '06',
   'jul': '07', 'agu': '08', 'ags': '08', 'agt': '08', 'aug': '08', 'sep': '09', 'okt': '10', 'nov': '11', 'des': '12'
 };
+
+// Official APIIK BKK Bandung vaccine ID catalog (retrieved from /laporan-penggunaan-icv/create)
+export const APIIK_VACCINE_OPTIONS = [
+  { apiikId: '1', name: 'Yellow Fever', localId: 'v_yf' },
+  { apiikId: '2', name: 'Meningitis Polysakarida', localId: 'v1' },
+  { apiikId: '3', name: 'Meningitis Conjugate', localId: 'v1_conj' },
+  { apiikId: '4', name: 'Polio Injeksi (IPV)', localId: 'v2' },
+  { apiikId: '5', name: 'Rabies (VAR)', localId: 'v_rabies' },
+  { apiikId: '6', name: 'Measles, Mumps, Rubella (MMR)', localId: 'v_mmr' },
+  { apiikId: '7', name: 'Tifoid', localId: 'v_tifoid' },
+  { apiikId: '8', name: 'Varisela', localId: 'v_varisela' },
+  { apiikId: '9', name: 'Hepatitis A', localId: 'v_hepa' },
+  { apiikId: '10', name: 'Hepatitis B', localId: 'v_hepb' },
+  { apiikId: '11', name: 'Influenza', localId: 'v3' },
+  { apiikId: '12', name: 'Pneumokokus', localId: 'v_pneumo' },
+  { apiikId: '13', name: 'Rotavirus', localId: 'v_rota' },
+  { apiikId: '14', name: 'Japanese Ecephalitis', localId: 'v_je' },
+  { apiikId: '15', name: 'Herpes Zoster', localId: 'v_hz' },
+  { apiikId: '16', name: 'Dengue', localId: 'v_dengue' },
+  { apiikId: '17', name: 'Difteria (DT/td)', localId: 'v_difteria' },
+  { apiikId: '18', name: 'Tetanus', localId: 'v_tetanus' },
+  { apiikId: '19', name: 'Kolera Oral', localId: 'v_kolera' },
+];
+
+export function decodeHtmlEntities(str = '') {
+  return String(str)
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&#039;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
 
 function parseIndoDate(str) {
   if (!str) return '';
@@ -41,24 +77,267 @@ function parseIndoDateTime(str) {
   return str;
 }
 
-function mapVaccineId(name) {
+export function mapVaccineId(name) {
   const lower = (name || '').toLowerCase();
   if (lower.includes('meningitis')) return 'v1';
-  if (lower.includes('polio')) return 'v2';
-  if (lower.includes('influenza') || lower.includes('flubio')) return 'v3';
-  return 'v1';
+  if (lower.includes('polio') || lower.includes('ipv')) return 'v2';
+  if (lower.includes('influenza') || lower.includes('flubio') || lower.includes('flu')) return 'v3';
+  const matched = APIIK_VACCINE_OPTIONS.find(v => v.name.toLowerCase() === lower);
+  return matched ? matched.localId : 'v1';
+}
+
+export function mapVaccineToApiik(vaccineId = '', vaccineName = '') {
+  const idClean = String(vaccineId || '').trim();
+  const nameLower = String(vaccineName || '').trim().toLowerCase();
+
+  // Direct numeric APIIK ID
+  const byNumeric = APIIK_VACCINE_OPTIONS.find(v => v.apiikId === idClean);
+  if (byNumeric) return { apiikId: byNumeric.apiikId, canonicalName: byNumeric.name, localId: byNumeric.localId };
+
+  // Name heuristics first (distinguishes Conjugate vs Polysakarida if explicitly named)
+  if (nameLower.includes('meningitis') && nameLower.includes('conjugate')) {
+    return { apiikId: '3', canonicalName: 'Meningitis Conjugate', localId: 'v1' };
+  }
+  if (nameLower.includes('meningitis') || nameLower.includes('menivax')) {
+    return { apiikId: '2', canonicalName: 'Meningitis Polysakarida', localId: 'v1' };
+  }
+  if (nameLower.includes('polio') || nameLower.includes('ipv')) {
+    return { apiikId: '4', canonicalName: 'Polio Injeksi (IPV)', localId: 'v2' };
+  }
+  if (nameLower.includes('influenza') || nameLower.includes('flubio') || nameLower.includes('flu')) {
+    return { apiikId: '11', canonicalName: 'Influenza', localId: 'v3' };
+  }
+
+  // Exact or substring match against full APIIK catalog
+  if (nameLower) {
+    const byName = APIIK_VACCINE_OPTIONS.find(
+      v => v.name.toLowerCase() === nameLower || v.name.toLowerCase().includes(nameLower) || nameLower.includes(v.name.toLowerCase())
+    );
+    if (byName) return { apiikId: byName.apiikId, canonicalName: byName.name, localId: byName.localId };
+  }
+
+  // Local ID fallback (v1/v2/v3)
+  const byLocalId = APIIK_VACCINE_OPTIONS.find(v => v.localId === idClean);
+  if (byLocalId) return { apiikId: byLocalId.apiikId, canonicalName: byLocalId.name, localId: byLocalId.localId };
+
+  return { apiikId: '2', canonicalName: 'Meningitis Polysakarida', localId: 'v1' };
+}
+
+export function extractOnlineId(report = {}) {
+  const direct = String(report.online_id || '').trim();
+  if (/^\d+$/.test(direct)) return direct;
+  const fromId = String(report.id || '').trim().match(/^rep_(\d+)$/);
+  if (fromId) return fromId[1];
+  return null;
+}
+
+export function normalizeReportNumbers(report = {}) {
+  const toNonNegInt = (val, fallback = 0) => {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 0) return fallback;
+    return Math.floor(n);
+  };
+
+  return {
+    icv_issued: toNonNegInt(report.icv_issued, 0),
+    vaccine_used: toNonNegInt(report.vaccine_used, 0),
+    icv_remaining: toNonNegInt(report.icv_remaining, 0),
+    vaccine_remaining: toNonNegInt(report.vaccine_remaining, 0),
+    notes: typeof report.notes === 'string' ? report.notes.trim() : '',
+  };
+}
+
+export function buildApiikDateTime(dateStr, snapshotDateTime = '') {
+  const cleanDate = String(dateStr || '').trim().slice(0, 10);
+  const timeFromSnap = String(snapshotDateTime || '').match(/\d{2}:\d{2}:\d{2}/)?.[0];
+  const now = new Date();
+  const fallbackTime = [
+    String(now.getHours()).padStart(2, '0'),
+    String(now.getMinutes()).padStart(2, '0'),
+    String(now.getSeconds()).padStart(2, '0'),
+  ].join(':');
+  const timePart = timeFromSnap || fallbackTime;
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    return `${cleanDate} ${timePart}`;
+  }
+  if (snapshotDateTime && /^\d{4}-\d{2}-\d{2}/.test(snapshotDateTime)) {
+    return snapshotDateTime;
+  }
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return `${today} ${timePart}`;
+}
+
+export function extractLivewirePageMeta(html = '', preferredNameFragment = '') {
+  const csrfMatch = html.match(/name="csrf-token"\s+content="([^"]+)"/);
+  const csrfToken = csrfMatch ? csrfMatch[1] : '';
+
+  const minDateMatch = html.match(/x-ref="minDate"[^>]*value="([^"]+)"/);
+  const maxDateMatch = html.match(/x-ref="maxDate"[^>]*value="([^"]+)"/);
+
+  const snapMatches = [...html.matchAll(/wire:snapshot="([^"]+)"/g)];
+  let chosenRaw = null;
+  let chosenObj = null;
+
+  for (const m of snapMatches) {
+    const raw = decodeHtmlEntities(m[1]);
+    try {
+      const obj = JSON.parse(raw);
+      const name = obj?.memo?.name || '';
+      if (preferredNameFragment && name.includes(preferredNameFragment)) {
+        chosenRaw = raw;
+        chosenObj = obj;
+        break;
+      }
+      if (!chosenRaw && !name.includes('notifications')) {
+        chosenRaw = raw;
+        chosenObj = obj;
+      }
+    } catch {
+      // Ignore malformed snapshot block
+    }
+  }
+
+  return {
+    csrfToken,
+    snapshot: chosenRaw,
+    snapshotObj: chosenObj,
+    minDate: minDateMatch ? minDateMatch[1] : null,
+    maxDate: maxDateMatch ? maxDateMatch[1] : null,
+  };
+}
+
+function collectNotificationMessages(component) {
+  const notifications = [];
+  const dispatches = component?.effects?.dispatches || [];
+  for (const d of dispatches) {
+    if (d?.name === 'notificationsSent') {
+      notifications.push({ source: 'dispatch', raw: d });
+    }
+  }
+  try {
+    const snapObj = typeof component?.snapshot === 'string' ? JSON.parse(component.snapshot) : component?.snapshot;
+    const notifData = snapObj?.data?.notifications?.[0];
+    if (notifData && typeof notifData === 'object') {
+      for (const item of Object.values(notifData)) {
+        const payload = Array.isArray(item) ? item[0] : item;
+        if (payload && typeof payload === 'object') {
+          notifications.push({
+            title: payload.title || '',
+            body: payload.body || '',
+            status: payload.status || payload.color || '',
+          });
+        }
+      }
+    }
+  } catch {
+    // Ignore notification parse errors
+  }
+  return notifications;
+}
+
+export function parseLivewireUpdateResponse(rawBody, statusCode = 200) {
+  if (statusCode < 200 || statusCode >= 300) {
+    return {
+      ok: false,
+      statusCode,
+      error: `Server APIIK mengembalikan HTTP ${statusCode}.`,
+      errors: {},
+      errorMessages: [`HTTP ${statusCode}`],
+      notifications: [],
+      hasDangerNotification: false,
+    };
+  }
+
+  let json;
+  try {
+    json = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody;
+  } catch {
+    return {
+      ok: false,
+      statusCode,
+      error: 'Respons server APIIK bukan JSON yang valid (kemungkinan sesi berakhir atau halaman dialihkan).',
+      errors: {},
+      errorMessages: [],
+      notifications: [],
+      hasDangerNotification: false,
+    };
+  }
+
+  const components = Array.isArray(json?.components) ? json.components : [];
+  const mainComp = components[0];
+  if (!mainComp) {
+    return {
+      ok: false,
+      statusCode,
+      error: 'Respons Livewire APIIK tidak memuat komponen formulir.',
+      errors: {},
+      errorMessages: [],
+      notifications: [],
+      hasDangerNotification: false,
+    };
+  }
+
+  let snapshotObj = null;
+  try {
+    snapshotObj = typeof mainComp.snapshot === 'string' ? JSON.parse(mainComp.snapshot) : mainComp.snapshot;
+  } catch {
+    snapshotObj = null;
+  }
+
+  const rawErrors = snapshotObj?.memo?.errors;
+  const errors = rawErrors && typeof rawErrors === 'object' && !Array.isArray(rawErrors) ? rawErrors : {};
+  const errorMessages = [];
+  for (const [field, msgs] of Object.entries(errors)) {
+    const list = Array.isArray(msgs) ? msgs : [msgs];
+    for (const msg of list) {
+      if (msg) errorMessages.push(`${field}: ${msg}`);
+    }
+  }
+
+  const notifications = [];
+  for (const c of components) {
+    notifications.push(...collectNotificationMessages(c));
+  }
+
+  const dangerNotifs = notifications.filter(
+    n => n.status === 'danger' || n.status === 'error'
+  );
+  const successNotifs = notifications.filter(
+    n => n.status === 'success' || /berhasil|disimpan|tersimpan|dibuat/i.test(`${n.title || ''} ${n.body || ''}`)
+  );
+
+  const redirect = mainComp?.effects?.redirect || null;
+  const html = mainComp?.effects?.html || '';
+
+  return {
+    ok: errorMessages.length === 0 && dangerNotifs.length === 0,
+    statusCode,
+    snapshot: mainComp.snapshot,
+    snapshotObj,
+    redirect,
+    html,
+    errors,
+    errorMessages,
+    notifications,
+    hasDangerNotification: dangerNotifs.length > 0,
+    dangerMessages: dangerNotifs.map(n => [n.title, n.body].filter(Boolean).join(' - ')).filter(Boolean),
+    hasSuccessNotification: successNotifs.length > 0,
+    successMessages: successNotifs.map(n => [n.title, n.body].filter(Boolean).join(' - ')).filter(Boolean),
+  };
 }
 
 function request(url, options = {}) {
   return new Promise((resolve, reject) => {
-    const fullUrl = url.startsWith('http') ? url : new URL(url, 'https://apiik.bkkbandung.net').href;
+    const fullUrl = url.startsWith('http') ? url : new URL(url, APIIK_BASE_URL).href;
     const u = new URL(fullUrl);
     const reqOptions = {
       hostname: u.hostname,
       port: u.port || 443,
       path: u.pathname + u.search,
       method: options.method || 'GET',
-      headers: options.headers || {}
+      headers: options.headers || {},
+      timeout: options.timeout || 25000,
     };
 
     const req = https.request(reqOptions, res => {
@@ -73,6 +352,9 @@ function request(url, options = {}) {
       });
     });
 
+    req.on('timeout', () => {
+      req.destroy(new Error('Koneksi ke portal APIIK BKK Bandung habis waktu (timeout).'));
+    });
     req.on('error', reject);
     if (options.body) req.write(options.body);
     req.end();
@@ -97,16 +379,434 @@ function updateCookies(oldCookies, setCookieHeader) {
   return [...map.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
 }
 
+export async function authenticateApiik(httpRequest = request) {
+  const apiikLogin = (process.env.APIIK_LOGIN || '').trim();
+  const apiikPassword = (process.env.APIIK_PASSWORD || '').trim();
+  if (!apiikLogin || !apiikPassword) {
+    throw new Error('Kredensial APIIK belum dikonfigurasi pada .env.local (APIIK_LOGIN & APIIK_PASSWORD).');
+  }
+
+  const res1 = await httpRequest(`${APIIK_BASE_URL}/`, {
+    headers: { 'User-Agent': USER_AGENT }
+  });
+  let cookies = updateCookies('', res1.headers?.['set-cookie']);
+
+  const resHome = await httpRequest(`${APIIK_BASE_URL}/home`, {
+    headers: { Cookie: cookies, 'User-Agent': USER_AGENT }
+  });
+  cookies = updateCookies(cookies, resHome.headers?.['set-cookie']);
+
+  const homeMeta = extractLivewirePageMeta(resHome.body);
+  if (!homeMeta.snapshot) {
+    throw new Error('Tidak dapat menemukan komponen login APIIK.');
+  }
+
+  const payloadAuth = {
+    _token: homeMeta.csrfToken,
+    components: [
+      {
+        snapshot: homeMeta.snapshot,
+        updates: {
+          'loginData.login': apiikLogin,
+          'loginData.password': apiikPassword,
+          'latitude': -6.958742,
+          'longitude': 106.918231,
+          'isGps': true
+        },
+        calls: [{ path: '', method: 'authenticate', params: [] }]
+      }
+    ]
+  };
+
+  const resAuth = await httpRequest(`${APIIK_BASE_URL}/livewire/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': homeMeta.csrfToken,
+      'X-Livewire': 'true',
+      'Cookie': cookies,
+      'Origin': APIIK_BASE_URL,
+      'Referer': `${APIIK_BASE_URL}/home`,
+      'User-Agent': USER_AGENT
+    },
+    body: JSON.stringify(payloadAuth)
+  });
+  cookies = updateCookies(cookies, resAuth.headers?.['set-cookie']);
+
+  const parsedAuth = parseLivewireUpdateResponse(resAuth.body, resAuth.statusCode);
+  if (!parsedAuth.ok) {
+    const detail = parsedAuth.errorMessages.join('; ') || parsedAuth.dangerMessages?.join('; ') || parsedAuth.error;
+    throw new Error(`Login ke APIIK BKK gagal: ${detail}`);
+  }
+
+  return { cookies, csrfToken: homeMeta.csrfToken };
+}
+
+async function sendLivewireUpdate({ cookies, csrfToken, referer, snapshot, updates = {}, calls = [], httpRequest = request }) {
+  const payload = {
+    _token: csrfToken,
+    components: [{ snapshot, updates, calls }]
+  };
+
+  const res = await httpRequest(`${APIIK_BASE_URL}/livewire/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'X-Livewire': 'true',
+      'Cookie': cookies,
+      'Origin': APIIK_BASE_URL,
+      'Referer': referer,
+      'User-Agent': USER_AGENT
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const nextCookies = updateCookies(cookies, res.headers?.['set-cookie']);
+  const parsed = parseLivewireUpdateResponse(res.body, res.statusCode);
+  return { cookies: nextCookies, parsed, raw: res };
+}
+
 // In-memory status tracker
 let syncStatus = {
   isSyncing: false,
   lastSyncTime: null,
   lastSyncResult: null,
+  lastPushTime: null,
+  lastPushResult: null,
   error: null
 };
 
+async function waitForSyncIdle(maxWaitMs = 8000) {
+  const start = Date.now();
+  while (syncStatus.isSyncing && Date.now() - start < maxWaitMs) {
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
+
 /**
- * Synchronize daily reports from APIIK BKK Bandung.
+ * Create a new daily usage report directly on APIIK BKK Bandung via Livewire/Filament.
+ */
+export async function createDailyReportInApiik(report, deps = {}) {
+  const httpRequest = deps.httpRequest || request;
+  const authFn = deps.authenticateFn || (() => authenticateApiik(httpRequest));
+  const vaccineInfo = mapVaccineToApiik(report.vaccine_id, report.vaccine_name);
+  const nums = normalizeReportNumbers(report);
+  const vid = vaccineInfo.apiikId;
+
+  const session = await authFn();
+  let cookies = session.cookies;
+
+  const createUrl = `${APIIK_BASE_URL}/laporan-penggunaan-icv/create`;
+  const resPage = await httpRequest(createUrl, {
+    headers: { Cookie: cookies, 'User-Agent': USER_AGENT }
+  });
+  cookies = updateCookies(cookies, resPage.headers?.['set-cookie']);
+
+  if (resPage.statusCode !== 200) {
+    return {
+      ok: false,
+      status: resPage.statusCode >= 400 ? resPage.statusCode : 502,
+      error: `Halaman buat laporan APIIK tidak dapat dibuka (HTTP ${resPage.statusCode}).`
+    };
+  }
+
+  const meta = extractLivewirePageMeta(resPage.body, 'create-laporan-penggunaan-icv');
+  if (!meta.snapshot) {
+    return {
+      ok: false,
+      status: 502,
+      error: 'Komponen formulir buat laporan APIIK tidak ditemukan (kemungkinan sesi login berakhir).'
+    };
+  }
+
+  const csrfToken = meta.csrfToken || session.csrfToken;
+  const snapData = meta.snapshotObj?.data?.data?.[0] || {};
+  const snapDateStr = String(snapData.tgl_pelaporan || '').slice(0, 10);
+  const targetDateStr = String(report.date || snapDateStr).trim().slice(0, 10);
+
+  // Check APIIK DatePicker restriction (minDate..maxDate) before submitting
+  const minDateOnly = meta.minDate ? meta.minDate.slice(0, 10) : null;
+  const maxDateOnly = meta.maxDate ? meta.maxDate.slice(0, 10) : null;
+  if (targetDateStr && minDateOnly && maxDateOnly && (targetDateStr < minDateOnly || targetDateStr > maxDateOnly)) {
+    return {
+      ok: false,
+      validationError: true,
+      status: 422,
+      error: `Web APIIK BKK hanya mengizinkan pembuatan laporan baru untuk tanggal hari ini (${minDateOnly}). Untuk tanggal sebelumnya (${targetDateStr}), gunakan tombol Ubah pada baris yang sudah ada di APIIK.`,
+    };
+  }
+
+  // Step 1: Select vaccine type (triggers dynamic vaccine fields on Filament form)
+  const step1Updates = {
+    'data.jenis_vaksin': [vid],
+  };
+  if (targetDateStr && targetDateStr !== snapDateStr) {
+    step1Updates['data.tgl_pelaporan'] = buildApiikDateTime(targetDateStr, snapData.tgl_pelaporan);
+  }
+
+  const step1 = await sendLivewireUpdate({
+    cookies,
+    csrfToken,
+    referer: createUrl,
+    snapshot: meta.snapshot,
+    updates: step1Updates,
+    calls: [],
+    httpRequest,
+  });
+  cookies = step1.cookies;
+  if (!step1.parsed.ok || !step1.parsed.snapshot) {
+    return {
+      ok: false,
+      validationError: step1.parsed.errorMessages.length > 0,
+      status: step1.parsed.errorMessages.length > 0 ? 422 : 502,
+      error: step1.parsed.errorMessages.join('; ') || step1.parsed.dangerMessages?.join('; ') || step1.parsed.error || 'Gagal memilih jenis vaksin pada form APIIK.',
+      errors: step1.parsed.errors,
+    };
+  }
+
+  // Step 2: Populate numeric quantities (runs wire:model.live so keterangan field unlocks if terbit != guna)
+  const step2Updates = {
+    [`data.data.${vid}.jml_terbit_icv`]: String(nums.icv_issued),
+    [`data.data.${vid}.jml_guna_vaksin`]: String(nums.vaccine_used),
+    [`data.data.${vid}.sisa_icv`]: String(nums.icv_remaining),
+    [`data.data.${vid}.sisa_vaksin`]: String(nums.vaccine_remaining),
+  };
+
+  const step2 = await sendLivewireUpdate({
+    cookies,
+    csrfToken,
+    referer: createUrl,
+    snapshot: step1.parsed.snapshot,
+    updates: step2Updates,
+    calls: [],
+    httpRequest,
+  });
+  cookies = step2.cookies;
+  if (!step2.parsed.ok || !step2.parsed.snapshot) {
+    return {
+      ok: false,
+      validationError: step2.parsed.errorMessages.length > 0,
+      status: step2.parsed.errorMessages.length > 0 ? 422 : 502,
+      error: step2.parsed.errorMessages.join('; ') || step2.parsed.dangerMessages?.join('; ') || step2.parsed.error || 'Gagal mengisi angka penggunaan vaksin pada form APIIK.',
+      errors: step2.parsed.errors,
+    };
+  }
+
+  // Step 3: Populate keterangan (when provided or when terbit != guna) and call Filament `create`
+  const step3Updates = {};
+  if (nums.notes || nums.icv_issued !== nums.vaccine_used) {
+    step3Updates[`data.data.${vid}.keterangan`] = nums.notes;
+  }
+
+  const step3 = await sendLivewireUpdate({
+    cookies,
+    csrfToken,
+    referer: createUrl,
+    snapshot: step2.parsed.snapshot,
+    updates: step3Updates,
+    calls: [{ path: '', method: 'create', params: [] }],
+    httpRequest,
+  });
+
+  if (!step3.parsed.ok) {
+    const errMsg = step3.parsed.errorMessages.join('; ') || step3.parsed.dangerMessages?.join('; ') || step3.parsed.error || 'APIIK menolak pembuatan laporan baru.';
+    return {
+      ok: false,
+      validationError: step3.parsed.errorMessages.length > 0 || step3.parsed.hasDangerNotification,
+      status: (step3.parsed.errorMessages.length > 0 || step3.parsed.hasDangerNotification) ? 422 : 502,
+      error: errMsg,
+      errors: step3.parsed.errors,
+    };
+  }
+
+  const redirectMatch = String(step3.parsed.redirect || '').match(/laporan-penggunaan-icv\/(\d+)/);
+  return {
+    ok: true,
+    action: 'created',
+    online_id: redirectMatch ? redirectMatch[1] : null,
+    redirect: step3.parsed.redirect,
+    apiikVaccineId: vid,
+    canonicalVaccineName: vaccineInfo.canonicalName,
+    message: step3.parsed.successMessages?.[0] || 'Laporan baru berhasil dibuat di portal APIIK BKK Bandung.',
+  };
+}
+
+/**
+ * Update an existing daily usage report on APIIK BKK Bandung by its online_id.
+ */
+export async function updateDailyReportInApiik(onlineId, report, deps = {}) {
+  const cleanOnlineId = String(onlineId || '').trim();
+  if (!/^\d+$/.test(cleanOnlineId)) {
+    return { ok: false, validationError: true, status: 400, error: 'ID laporan APIIK (online_id) tidak valid.' };
+  }
+
+  const httpRequest = deps.httpRequest || request;
+  const authFn = deps.authenticateFn || (() => authenticateApiik(httpRequest));
+  const nums = normalizeReportNumbers(report);
+
+  const session = await authFn();
+  let cookies = session.cookies;
+
+  const editUrl = `${APIIK_BASE_URL}/laporan-penggunaan-icv/${cleanOnlineId}/edit`;
+  const resPage = await httpRequest(editUrl, {
+    headers: { Cookie: cookies, 'User-Agent': USER_AGENT }
+  });
+  cookies = updateCookies(cookies, resPage.headers?.['set-cookie']);
+
+  if (resPage.statusCode !== 200) {
+    return {
+      ok: false,
+      status: resPage.statusCode >= 400 ? resPage.statusCode : 502,
+      error: `Halaman ubah laporan APIIK #${cleanOnlineId} tidak ditemukan atau tidak dapat diakses (HTTP ${resPage.statusCode}).`
+    };
+  }
+
+  const meta = extractLivewirePageMeta(resPage.body, 'edit-laporan-penggunaan-icv');
+  if (!meta.snapshot) {
+    return {
+      ok: false,
+      status: 502,
+      error: `Komponen formulir ubah laporan APIIK #${cleanOnlineId} tidak ditemukan.`
+    };
+  }
+
+  const csrfToken = meta.csrfToken || session.csrfToken;
+  const snapData = meta.snapshotObj?.data?.data?.[0] || {};
+  const fallbackVaccine = mapVaccineToApiik(report.vaccine_id, report.vaccine_name);
+  const vid = String(snapData.id_jenis_vaksin || fallbackVaccine.apiikId);
+  const existingNotes = snapData?.data?.[0]?.[vid]?.[0]?.keterangan ?? snapData?.keterangan ?? '';
+
+  // Step 1: Update quantities (keep existing tgl_pelaporan untouched unless user explicitly changed date)
+  const step1Updates = {
+    [`data.data.${vid}.jml_terbit_icv`]: String(nums.icv_issued),
+    [`data.data.${vid}.jml_guna_vaksin`]: String(nums.vaccine_used),
+    [`data.data.${vid}.sisa_icv`]: String(nums.icv_remaining),
+    [`data.data.${vid}.sisa_vaksin`]: String(nums.vaccine_remaining),
+  };
+
+  const step1 = await sendLivewireUpdate({
+    cookies,
+    csrfToken,
+    referer: editUrl,
+    snapshot: meta.snapshot,
+    updates: step1Updates,
+    calls: [],
+    httpRequest,
+  });
+  cookies = step1.cookies;
+  if (!step1.parsed.ok || !step1.parsed.snapshot) {
+    return {
+      ok: false,
+      validationError: step1.parsed.errorMessages.length > 0,
+      status: step1.parsed.errorMessages.length > 0 ? 422 : 502,
+      error: step1.parsed.errorMessages.join('; ') || step1.parsed.dangerMessages?.join('; ') || step1.parsed.error || 'Gagal memperbarui nilai angka pada form ubah APIIK.',
+      errors: step1.parsed.errors,
+    };
+  }
+
+  // Step 2: Update keterangan when relevant and submit Filament `save`
+  const step2Updates = {};
+  if (nums.notes || existingNotes || nums.icv_issued !== nums.vaccine_used) {
+    step2Updates[`data.data.${vid}.keterangan`] = nums.notes;
+  }
+
+  const step2 = await sendLivewireUpdate({
+    cookies,
+    csrfToken,
+    referer: editUrl,
+    snapshot: step1.parsed.snapshot,
+    updates: step2Updates,
+    calls: [{ path: '', method: 'save', params: [] }],
+    httpRequest,
+  });
+
+  if (!step2.parsed.ok) {
+    const errMsg = step2.parsed.errorMessages.join('; ') || step2.parsed.dangerMessages?.join('; ') || step2.parsed.error || 'APIIK menolak perubahan laporan.';
+    return {
+      ok: false,
+      validationError: step2.parsed.errorMessages.length > 0 || step2.parsed.hasDangerNotification,
+      status: (step2.parsed.errorMessages.length > 0 || step2.parsed.hasDangerNotification) ? 422 : 502,
+      error: errMsg,
+      errors: step2.parsed.errors,
+    };
+  }
+
+  const canonical = mapVaccineToApiik(vid, report.vaccine_name);
+  return {
+    ok: true,
+    action: 'updated',
+    online_id: cleanOnlineId,
+    redirect: step2.parsed.redirect,
+    apiikVaccineId: vid,
+    canonicalVaccineName: canonical.canonicalName,
+    message: step2.parsed.successMessages?.[0] || `Laporan APIIK #${cleanOnlineId} berhasil diperbarui.`,
+  };
+}
+
+/**
+ * Push (create or update) a daily report from SIVAKSIN to APIIK BKK Bandung (2-way sync).
+ */
+export async function pushDailyReportToApiik(report, deps = {}) {
+  try {
+    const vaccineInfo = mapVaccineToApiik(report.vaccine_id, report.vaccine_name);
+    let onlineId = extractOnlineId(report);
+
+    // Prevent accidental duplicate rows on APIIK for the same date + vaccine
+    if (!onlineId && !deps.skipLocalLookup && fs.existsSync(DB_PATH)) {
+      try {
+        const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+        const existing = (db.daily_usage_reports || []).find(r => {
+          if (!r || r.date !== report.date) return false;
+          const existingVac = mapVaccineToApiik(r.vaccine_id, r.vaccine_name);
+          return existingVac.apiikId === vaccineInfo.apiikId && Boolean(extractOnlineId(r));
+        });
+        if (existing) {
+          onlineId = extractOnlineId(existing);
+        }
+      } catch {
+        // Non-fatal DB read error
+      }
+    }
+
+    console.log(`[APIIK Push] ${onlineId ? `Updating APIIK #${onlineId}` : 'Creating new APIIK report'} (${report.date} / ${vaccineInfo.canonicalName})...`);
+
+    const pushResult = onlineId
+      ? await updateDailyReportInApiik(onlineId, report, deps)
+      : await createDailyReportInApiik(report, deps);
+
+    syncStatus.lastPushTime = new Date().toISOString();
+    syncStatus.lastPushResult = pushResult.ok
+      ? { ok: true, action: pushResult.action, online_id: pushResult.online_id, date: report.date, vaccine: vaccineInfo.canonicalName }
+      : { ok: false, error: pushResult.error, date: report.date, vaccine: vaccineInfo.canonicalName };
+
+    if (!pushResult.ok) {
+      console.warn('[APIIK Push] Failed:', pushResult.error);
+      return pushResult;
+    }
+
+    // Immediately pull fresh records from APIIK so online_id, updated_at, and stock stay 100% identical
+    if (!deps.skipPostSync) {
+      await waitForSyncIdle(8000);
+      await syncFromApiik(false);
+    }
+
+    console.log(`[APIIK Push] Success (${pushResult.action})!`);
+    return pushResult;
+  } catch (err) {
+    console.error('[APIIK Push] Error:', err.message);
+    syncStatus.lastPushTime = new Date().toISOString();
+    syncStatus.lastPushResult = { ok: false, error: err.message };
+    return {
+      ok: false,
+      status: 502,
+      error: err.message || 'Gagal menghubungi portal APIIK BKK Bandung.',
+    };
+  }
+}
+
+/**
+ * Synchronize daily reports from APIIK BKK Bandung (Pull: APIIK -> SIVAKSIN).
  * @param {boolean} fullSync If true, requests tableRecordsPerPage="all" to fetch all 1000+ entries. If false, fetches latest entries.
  */
 export async function syncFromApiik(fullSync = false) {
@@ -119,65 +819,17 @@ export async function syncFromApiik(fullSync = false) {
 
   try {
     console.log('[APIIK Sync] Starting sync from https://apiik.bkkbandung.net ...');
-    
-    // 1. Initial page load to get session & token
-    const res1 = await request('https://apiik.bkkbandung.net/');
-    let cookies = updateCookies('', res1.headers['set-cookie']);
 
-    const resHome = await request('https://apiik.bkkbandung.net/home', { headers: { Cookie: cookies } });
-    cookies = updateCookies(cookies, resHome.headers['set-cookie']);
+    // 1. Authenticate
+    const session = await authenticateApiik();
+    let cookies = session.cookies;
+    const csrfToken = session.csrfToken;
 
-    const csrfMatch = resHome.body.match(/name="csrf-token"\s+content="([^"]+)"/);
-    const csrfToken = csrfMatch ? csrfMatch[1] : '';
-
-    const snapMatch = resHome.body.match(/wire:snapshot="([^"]+)"/);
-    if (!snapMatch) throw new Error('Tidak dapat menemukan komponen login APIIK.');
-    const rawSnapshot = snapMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-
-    // 2. Authenticate
-    const apiikLogin = process.env.APIIK_LOGIN || '';
-    const apiikPassword = process.env.APIIK_PASSWORD || '';
-    if (!apiikLogin || !apiikPassword) {
-      throw new Error('Kredensial APIIK belum dikonfigurasi pada .env.local (APIIK_LOGIN & APIIK_PASSWORD).');
-    }
-
-    const payloadAuth = {
-      _token: csrfToken,
-      components: [
-        {
-          snapshot: rawSnapshot,
-          updates: {
-            'loginData.login': apiikLogin,
-            'loginData.password': apiikPassword,
-            'latitude': -6.958742,
-            'longitude': 106.918231,
-            'isGps': true
-          },
-          calls: [{ path: '', method: 'authenticate', params: [] }]
-        }
-      ]
-    };
-
-    const resAuth = await request('https://apiik.bkkbandung.net/livewire/update', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': csrfToken,
-        'X-Livewire': 'true',
-        'Cookie': cookies,
-        'Origin': 'https://apiik.bkkbandung.net',
-        'Referer': 'https://apiik.bkkbandung.net/home',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      body: JSON.stringify(payloadAuth)
-    });
-    cookies = updateCookies(cookies, resAuth.headers['set-cookie']);
-
-    // 3. Load /laporan-penggunaan-icv
-    const resReports = await request('https://apiik.bkkbandung.net/laporan-penggunaan-icv', {
+    // 2. Load /laporan-penggunaan-icv
+    const resReports = await request(`${APIIK_BASE_URL}/laporan-penggunaan-icv`, {
       headers: {
         Cookie: cookies,
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': USER_AGENT
       }
     });
     cookies = updateCookies(cookies, resReports.headers['set-cookie']);
@@ -186,38 +838,24 @@ export async function syncFromApiik(fullSync = false) {
 
     // If full sync requested, ask for tableRecordsPerPage = 'all'
     if (fullSync) {
-      const repCsrfMatch = resReports.body.match(/name="csrf-token"\s+content="([^"]+)"/);
-      const repCsrf = repCsrfMatch ? repCsrfMatch[1] : csrfToken;
-      const repSnapMatch = resReports.body.match(/wire:snapshot="([^"]+)"/);
-      if (repSnapMatch) {
-        const reportSnapshot = repSnapMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-        const payloadAll = {
-          _token: repCsrf,
-          components: [{ snapshot: reportSnapshot, updates: { tableRecordsPerPage: 'all' }, calls: [] }]
-        };
-        const resAll = await request('https://apiik.bkkbandung.net/livewire/update', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': repCsrf,
-            'X-Livewire': 'true',
-            'Cookie': cookies,
-            'Origin': 'https://apiik.bkkbandung.net',
-            'Referer': 'https://apiik.bkkbandung.net/laporan-penggunaan-icv',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          },
-          body: JSON.stringify(payloadAll)
+      const repMeta = extractLivewirePageMeta(resReports.body, 'list-laporan-penggunaan-icvs');
+      const repCsrf = repMeta.csrfToken || csrfToken;
+      if (repMeta.snapshot) {
+        const resAll = await sendLivewireUpdate({
+          cookies,
+          csrfToken: repCsrf,
+          referer: `${APIIK_BASE_URL}/laporan-penggunaan-icv`,
+          snapshot: repMeta.snapshot,
+          updates: { tableRecordsPerPage: 'all' },
+          calls: []
         });
-        try {
-          const json = JSON.parse(resAll.body);
-          if (json.components[0].effects?.html) {
-            htmlToParse = json.components[0].effects.html;
-          }
-        } catch (_) {}
+        if (resAll.parsed.html) {
+          htmlToParse = resAll.parsed.html;
+        }
       }
     }
 
-    // 4. Parse table rows
+    // 3. Parse table rows
     const rows = [...htmlToParse.matchAll(/<tr[\s\S]*?<\/tr>/gi)];
     console.log(`[APIIK Sync] Found ${rows.length} rows in reports table HTML.`);
 
@@ -235,7 +873,7 @@ export async function syncFromApiik(fullSync = false) {
 
       if (cells.length < 8) continue;
 
-      const idMatch = rowHtml.match(/value="(\d+)"/);
+      const idMatch = rowHtml.match(/value="(\d+)"/) || rowHtml.match(/laporan-penggunaan-icv\/(\d+)\/edit/);
       const recId = idMatch ? idMatch[1] : `rep_${i}`;
 
       const rawDate = cells[1];
@@ -252,25 +890,29 @@ export async function syncFromApiik(fullSync = false) {
 
       const isoDate = parseIndoDate(rawDate);
       const isoUpdatedAt = parseIndoDateTime(rawUpdatedAt);
+      const vacMeta = mapVaccineToApiik('', vaccineName);
 
       parsedReports.push({
         id: `rep_${recId}`,
-        online_id: recId,
+        online_id: String(recId),
         date: isoDate,
         raw_date: rawDate,
         updated_at: isoUpdatedAt || isoDate,
         clinic: clinic,
-        vaccine_id: mapVaccineId(vaccineName),
+        vaccine_id: vacMeta.localId,
         vaccine_name: vaccineName,
         icv_issued: icvIssued,
         vaccine_used: vaccineUsed,
         icv_remaining: icvRemaining,
         vaccine_remaining: vaccineRemaining,
-        notes: rawNotes
+        notes: rawNotes,
+        apiik_synced: true,
+        apiik_synced_at: new Date().toISOString(),
+        apiik_sync_error: null,
       });
     }
 
-    // 5. Merge with existing Database
+    // 4. Merge with existing Database
     const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
     db.daily_usage_reports = db.daily_usage_reports || [];
 
@@ -278,7 +920,10 @@ export async function syncFromApiik(fullSync = false) {
     let updatedCount = 0;
 
     for (const r of parsedReports) {
-      const existingIdx = db.daily_usage_reports.findIndex(x => x.online_id === r.online_id || (x.date === r.date && x.vaccine_name === r.vaccine_name));
+      const existingIdx = db.daily_usage_reports.findIndex(x =>
+        (x.online_id && String(x.online_id) === String(r.online_id)) ||
+        (x.date === r.date && mapVaccineToApiik(x.vaccine_id, x.vaccine_name).apiikId === mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId)
+      );
       if (existingIdx === -1) {
         db.daily_usage_reports.unshift(r);
         newCount++;
@@ -297,7 +942,7 @@ export async function syncFromApiik(fullSync = false) {
       return (b.updated_at || '').localeCompare(a.updated_at || '');
     });
 
-    // Update stocks according to the latest entry on 28 Okt 2026 or newest date
+    // Update stocks according to the newest date per vaccine
     const latestMeningitis = db.daily_usage_reports.find(r => r.vaccine_id === 'v1');
     const latestPolio = db.daily_usage_reports.find(r => r.vaccine_id === 'v2');
     const latestFlu = db.daily_usage_reports.find(r => r.vaccine_id === 'v3');
