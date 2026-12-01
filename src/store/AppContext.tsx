@@ -18,12 +18,14 @@ import {
   saveAppSettingsToSupabase,
   fetchDailyReportsFromSupabase,
   saveDailyReportToSupabase,
+  pushDailyReportToApiikSupabase,
   fetchStockMutationsFromSupabase,
   addStockMutationToSupabase,
   triggerApiikSyncLocal,
   syncBookingToSimrsLocal,
   postponeBookingLocal,
   type DailyUsageReport,
+  type SaveDailyReportResult,
   type StockMutation
 } from '../services/appDataSupabaseService';
 import {
@@ -134,7 +136,8 @@ interface AppContextType extends AppState {
   uploadOfficialEicv: (bookingId: string, fileUrl: string, fileName?: string) => Promise<void>;
   dailyReports: DailyUsageReport[];
   stockMutations: StockMutation[];
-  addDailyReport: (report: Partial<DailyUsageReport>) => Promise<{ success: boolean; error?: string }>;
+  addDailyReport: (report: Partial<DailyUsageReport>) => Promise<SaveDailyReportResult>;
+  pushDailyReportToApiik: (reportId: string) => Promise<SaveDailyReportResult>;
   addStockMutation: (mutation: any) => Promise<{ success: boolean; error?: string }>;
   fetchReports: (params?: { from?: string; to?: string; vaccine?: string }) => Promise<DailyUsageReport[]>;
   fetchMutations: (params?: { from?: string; to?: string; type?: string }) => Promise<StockMutation[]>;
@@ -1179,13 +1182,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await deleteBookingInSupabase(id);
   };
 
-  const addDailyReport = async (report: Partial<DailyUsageReport>) => {
+  const addDailyReport = async (report: Partial<DailyUsageReport>): Promise<SaveDailyReportResult> => {
     const res = await saveDailyReportToSupabase(report);
-    if (res.success && res.report) {
-      setDailyReports(prev => [res.report!, ...prev.filter(r => r.id !== res.report!.id)]);
-      return { success: true };
+    if (res.success) {
+      if (Array.isArray(res.dailyReports)) {
+        setDailyReports(res.dailyReports);
+      } else if (res.report) {
+        setDailyReports(prev => [res.report!, ...prev.filter(r => r.id !== res.report!.id)]);
+      }
+      if (Array.isArray(res.vaccines)) {
+        setVaccines(res.vaccines);
+      }
+      if (typeof res.eicvStock === 'number') {
+        setEicvStockState(res.eicvStock);
+      }
     }
-    return { success: false, error: res.error };
+    return res;
+  };
+
+  const pushDailyReportToApiik = async (reportId: string): Promise<SaveDailyReportResult> => {
+    const res = await pushDailyReportToApiikSupabase(reportId);
+    if (res.success) {
+      if (Array.isArray(res.dailyReports)) {
+        setDailyReports(res.dailyReports);
+      } else if (res.report) {
+        setDailyReports(prev => [res.report!, ...prev.filter(r => r.id !== reportId && r.id !== res.report!.id)]);
+      }
+      if (Array.isArray(res.vaccines)) {
+        setVaccines(res.vaccines);
+      }
+      if (typeof res.eicvStock === 'number') {
+        setEicvStockState(res.eicvStock);
+      }
+    }
+    return res;
   };
 
   const addStockMutation = async (mutation: any) => {
@@ -1335,6 +1365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         reuploadDocument,
         uploadOfficialEicv,
         addDailyReport,
+        pushDailyReportToApiik,
         addStockMutation,
         fetchReports,
         fetchMutations,
