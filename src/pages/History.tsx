@@ -73,6 +73,7 @@ export default function History() {
     dailyReports,
     stockMutations,
     addDailyReport,
+    pushDailyReportToApiik,
     addStockMutation,
     syncWithApiik,
     syncBookingToSimrsAction,
@@ -167,6 +168,10 @@ export default function History() {
 
   const [isDailyReportModalOpen, setIsDailyReportModalOpen] = useState(false);
   const [editingDailyReport, setEditingDailyReport] = useState<Partial<DailyUsageReport> | null>(null);
+  const [syncReportToApiik, setSyncReportToApiik] = useState<boolean>(true);
+  const [isSavingDailyReport, setIsSavingDailyReport] = useState<boolean>(false);
+  const [dailyReportError, setDailyReportError] = useState<string | null>(null);
+  const [pushingReportId, setPushingReportId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1196,26 +1201,102 @@ export default function History() {
     }
   };
 
-  // Submit / Update Daily Report
+  const getCanonicalApiikVaccineName = (vaccineId?: string, fallbackName?: string) => {
+    if (vaccineId === 'v1') return 'Meningitis Polysakarida';
+    if (vaccineId === 'v2') return 'Polio Injeksi (IPV)';
+    if (vaccineId === 'v3') return 'Influenza';
+    return fallbackName || 'Meningitis Polysakarida';
+  };
+
+  const getReportOnlineId = (report?: Partial<DailyUsageReport> | null): string | null => {
+    if (!report) return null;
+    if (report.online_id && /^\d+$/.test(String(report.online_id))) return String(report.online_id);
+    const m = String(report.id || '').match(/^rep_(\d+)$/);
+    return m ? m[1] : null;
+  };
+
+  const getLocalTodayIso = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const openNewDailyReportModal = () => {
+    const todayStr = getLocalTodayIso();
+    const defaultVac = vaccines.find(v => v.id === 'v1') || vaccines[0];
+    const defaultVacId = defaultVac?.id || 'v1';
+    setEditingDailyReport({
+      date: todayStr,
+      clinic: 'RSUD AL-MULK',
+      vaccine_id: defaultVacId,
+      vaccine_name: getCanonicalApiikVaccineName(defaultVacId, defaultVac?.name),
+      icv_issued: 0,
+      vaccine_used: 0,
+      icv_remaining: eicvStock ?? 18,
+      vaccine_remaining: defaultVac?.stock ?? 0,
+      notes: ''
+    });
+    setSyncReportToApiik(true);
+    setDailyReportError(null);
+    setIsDailyReportModalOpen(true);
+  };
+
+  const openEditDailyReportModal = (report: DailyUsageReport) => {
+    setEditingDailyReport({ ...report });
+    setSyncReportToApiik(true);
+    setDailyReportError(null);
+    setIsDailyReportModalOpen(true);
+  };
+
+  const handlePushSingleReportToApiik = async (report: DailyUsageReport) => {
+    if (!report.id || pushingReportId) return;
+    setPushingReportId(report.id);
+    try {
+      const res = await pushDailyReportToApiik(report.id);
+      if (res.success && res.apiikSynced) {
+        setLastApiikSyncTime(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
+        showToast(res.apiikMessage || 'Berhasil dikirim & sinkron ke Web APIIK BKK!');
+      } else {
+        showToast(`Gagal kirim ke APIIK: ${res.error || 'Periksa koneksi internet/data'}`);
+      }
+    } catch (err: any) {
+      showToast(`Gagal kirim ke APIIK: ${err.message || 'Terjadi kesalahan'}`);
+    } finally {
+      setPushingReportId(null);
+    }
+  };
+
+  // Submit / Update Daily Report (2-Arah: SIVAKSIN <-> APIIK BKK Bandung)
   const handleDailyReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingDailyReport) return;
+    if (!editingDailyReport || isSavingDailyReport) return;
 
+    setIsSavingDailyReport(true);
+    setDailyReportError(null);
     try {
       const res = await addDailyReport({
         ...editingDailyReport,
-        updated_at: new Date().toLocaleString('id-ID')
+        vaccine_name: getCanonicalApiikVaccineName(editingDailyReport.vaccine_id, editingDailyReport.vaccine_name),
+        sync_to_apiik: syncReportToApiik,
       });
 
       if (res.success) {
-        showToast('Laporan harian berhasil disimpan!');
+        if (res.apiikSynced) {
+          setLastApiikSyncTime(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
+        }
+        showToast(res.apiikMessage || 'Laporan harian berhasil disimpan!');
         setIsDailyReportModalOpen(false);
         setEditingDailyReport(null);
+        setDailyReportError(null);
       } else {
-        alert(res.error || 'Gagal menyimpan laporan harian');
+        setDailyReportError(res.error || 'Gagal menyimpan laporan harian.');
       }
     } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+      setDailyReportError(err.message || 'Terjadi kesalahan saat menyimpan laporan.');
+    } finally {
+      setIsSavingDailyReport(false);
     }
   };
 
@@ -2383,24 +2464,34 @@ export default function History() {
                 <div className="flex flex-wrap items-center gap-2">
                   {activeReportSubTab === 'harian' && (
                     <>
-                      {/* Live APIIK Badge */}
+                      {/* Live APIIK 2-Arah Badge */}
                       <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-xl text-[11px] font-bold">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Live APIIK BKK</span>
+                        <span>Live 2-Arah APIIK BKK</span>
                         {lastApiikSyncTime && (
                           <span className="text-slate-500 font-normal">({lastApiikSyncTime})</span>
                         )}
                       </div>
 
+                      {/* Tombol Buat Laporan Baru (2-Arah ke APIIK BKK) */}
+                      <button
+                        onClick={openNewDailyReportModal}
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
+                        title="Buat laporan harian penggunaan vaksin & E-ICV baru (langsung tersinkron ke Web APIIK BKK Bandung)"
+                      >
+                        <PlusCircle size={14} />
+                        <span>Buat Laporan ICV</span>
+                      </button>
+
                       {/* Tombol Sinkronkan APIIK */}
                       <button
                         onClick={() => handleSyncApiik(false)}
                         disabled={isSyncingApiik}
-                        className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-all disabled:opacity-60"
+                        className="px-3.5 py-2 bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-700 hover:to-cyan-800 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-all disabled:opacity-60"
                         title="Tarik & sinkronkan data laporan penggunaan vaksin terbaru secara langsung dari portal online APIIK BKK Bandung"
                       >
                         <RefreshCw size={13} className={isSyncingApiik ? 'animate-spin' : ''} />
-                        <span>{isSyncingApiik ? 'Sinkronisasi APIIK...' : '🔄 Sinkronkan APIIK BKK'}</span>
+                        <span>{isSyncingApiik ? 'Sinkronisasi APIIK...' : 'Sinkronkan APIIK BKK'}</span>
                       </button>
                     </>
                   )}
@@ -2435,7 +2526,7 @@ export default function History() {
                         <th className="py-3.5 px-3 text-center whitespace-nowrap">Sisa ICV</th>
                         <th className="py-3.5 px-3 text-center whitespace-nowrap">Sisa Vaksin</th>
                         <th className="py-3.5 px-4 min-w-[150px]">Catatan</th>
-                        <th className="py-3.5 px-3 text-center w-20">Aksi</th>
+                        <th className="py-3.5 px-3 text-center min-w-[140px]">Aksi & APIIK</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
@@ -2498,16 +2589,33 @@ export default function History() {
                               {r.notes || '-'}
                             </td>
                             <td className="py-3 px-3 text-center">
-                              <button
-                                onClick={() => {
-                                  setEditingDailyReport(r);
-                                  setIsDailyReportModalOpen(true);
-                                }}
-                                className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 mx-auto cursor-pointer"
-                              >
-                                <Edit3 size={12} />
-                                <span>Ubah</span>
-                              </button>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  onClick={() => openEditDailyReportModal(r)}
+                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit3 size={12} />
+                                  <span>Ubah</span>
+                                </button>
+                                {r.apiik_synced === false ? (
+                                  <button
+                                    onClick={() => handlePushSingleReportToApiik(r)}
+                                    disabled={pushingReportId === r.id}
+                                    title={r.apiik_sync_error || 'Belum terkirim ke Web APIIK BKK — klik untuk kirim sekarang'}
+                                    className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                                  >
+                                    <RefreshCw size={10} className={pushingReportId === r.id ? 'animate-spin' : ''} />
+                                    <span>{pushingReportId === r.id ? 'Kirim...' : 'Kirim APIIK'}</span>
+                                  </button>
+                                ) : getReportOnlineId(r) ? (
+                                  <span
+                                    title={`Tersinkron 2 arah dengan APIIK BKK (ID #${getReportOnlineId(r)})`}
+                                    className="px-1.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-md text-[10px] font-bold whitespace-nowrap"
+                                  >
+                                    APIIK ✓
+                                  </span>
+                                ) : null}
+                              </div>
                             </td>
                           </tr>
                         ))
@@ -3308,10 +3416,24 @@ export default function History() {
       </AnimatePresence>
 
       {/* ==================================================================== */}
-      {/* MODAL 2: INPUT / EDIT LAPORAN HARIAN ICV (PERSIS GAMBAR 3)            */}
+      {/* MODAL 2: INPUT / EDIT LAPORAN HARIAN ICV (2-ARAH APIIK BKK)          */}
       {/* ==================================================================== */}
       <AnimatePresence>
-        {isDailyReportModalOpen && editingDailyReport && (
+        {isDailyReportModalOpen && editingDailyReport && (() => {
+          const editingOnlineId = getReportOnlineId(editingDailyReport);
+          const isEditingExisting = Boolean(editingDailyReport.id || editingOnlineId);
+          const matchingApiikRow = !isEditingExisting
+            ? dailyReports.find(
+                r =>
+                  r.date === editingDailyReport.date &&
+                  r.vaccine_id === (editingDailyReport.vaccine_id || 'v1') &&
+                  Boolean(getReportOnlineId(r))
+              )
+            : null;
+          const isQtyMismatch =
+            (Number(editingDailyReport.icv_issued) || 0) !== (Number(editingDailyReport.vaccine_used) || 0);
+
+          return (
           <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -3321,23 +3443,60 @@ export default function History() {
             >
               <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                 <div>
-                  <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-lg uppercase tracking-wider">
-                    Laporan Harian Penggunaan ICV
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-lg uppercase tracking-wider">
+                      Laporan Harian Penggunaan ICV
+                    </span>
+                    {editingOnlineId && (
+                      <span className="text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-lg">
+                        APIIK #{editingOnlineId}
+                      </span>
+                    )}
+                  </div>
                   <h2 className="text-xl font-black text-slate-900 mt-1">
-                    {editingDailyReport.id ? 'Ubah Laporan Harian' : 'Catat Laporan Hari Ini'}
+                    {isEditingExisting ? 'Ubah Laporan Harian' : 'Buat Laporan Penggunaan ICV'}
                   </h2>
                   <p className="text-xs text-slate-500 font-medium">
-                    RSUD AL-MULK • Laporan resmi pemanfaatan vaksin & ICV
+                    RSUD AL-MULK • Integrasi 2 arah dengan portal APIIK BKK Bandung
                   </p>
                 </div>
                 <button
-                  onClick={() => setIsDailyReportModalOpen(false)}
-                  className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 cursor-pointer"
+                  type="button"
+                  disabled={isSavingDailyReport}
+                  onClick={() => {
+                    setIsDailyReportModalOpen(false);
+                    setDailyReportError(null);
+                  }}
+                  className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 cursor-pointer disabled:opacity-50"
                 >
                   <X size={20} />
                 </button>
               </div>
+
+              {dailyReportError && (
+                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
+                  <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-600" />
+                  <span>{dailyReportError}</span>
+                </div>
+              )}
+
+              {matchingApiikRow && (
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col gap-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                    <span>
+                      Laporan <strong>{matchingApiikRow.vaccine_name}</strong> tanggal <strong>{matchingApiikRow.date}</strong> sudah ada di APIIK (<strong>#{getReportOnlineId(matchingApiikRow)}</strong>). Jika disimpan, data tersebut akan langsung <strong>diperbarui</strong> di APIIK agar tidak ganda.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDailyReport({ ...matchingApiikRow })}
+                    className="self-start px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  >
+                    Muat Angka APIIK Saat Ini
+                  </button>
+                </div>
+              )}
 
               <form onSubmit={handleDailyReportSubmit} className="space-y-3.5">
                 <div className="grid grid-cols-2 gap-3">
@@ -3347,8 +3506,9 @@ export default function History() {
                       type="date"
                       value={editingDailyReport.date || ''}
                       onChange={(e) => setEditingDailyReport({ ...editingDailyReport, date: e.target.value })}
+                      disabled={Boolean(editingOnlineId)}
                       required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
                     />
                   </div>
 
@@ -3358,8 +3518,9 @@ export default function History() {
                       type="text"
                       value={editingDailyReport.clinic || 'RSUD AL-MULK'}
                       onChange={(e) => setEditingDailyReport({ ...editingDailyReport, clinic: e.target.value })}
+                      disabled={Boolean(editingOnlineId)}
                       required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
                     />
                   </div>
                 </div>
@@ -3368,19 +3529,20 @@ export default function History() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Vaksin</label>
                   <select
                     value={editingDailyReport.vaccine_id || 'v1'}
+                    disabled={Boolean(editingOnlineId)}
                     onChange={(e) => {
                       const sel = vaccines.find(v => v.id === e.target.value);
                       setEditingDailyReport({
                         ...editingDailyReport,
                         vaccine_id: e.target.value,
-                        vaccine_name: sel?.name || 'Meningitis Polysakarida',
+                        vaccine_name: getCanonicalApiikVaccineName(e.target.value, sel?.name),
                         vaccine_remaining: sel?.stock || 0
                       });
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
                   >
                     {vaccines.map(v => (
-                      <option key={v.id} value={v.id}>{v.name}</option>
+                      <option key={v.id} value={v.id}>{getCanonicalApiikVaccineName(v.id, v.name)}</option>
                     ))}
                   </select>
                 </div>
@@ -3392,7 +3554,7 @@ export default function History() {
                       type="number"
                       min="0"
                       value={editingDailyReport.icv_issued ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_issued: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_issued: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
                   </div>
@@ -3403,7 +3565,7 @@ export default function History() {
                       type="number"
                       min="0"
                       value={editingDailyReport.vaccine_used ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_used: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_used: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
                   </div>
@@ -3416,22 +3578,22 @@ export default function History() {
                       type="number"
                       min="0"
                       value={editingDailyReport.icv_remaining ?? 18}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_remaining: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio') 
-                        ? 'Sisa Vaksin Polio (Dosis)' 
+                      {editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')
+                        ? 'Sisa Vaksin Polio (Dosis)'
                         : 'Sisa Vaksin (Vial)'}
                     </label>
                     <input
                       type="number"
                       min="0"
                       value={editingDailyReport.vaccine_remaining ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_remaining: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
                     {editingDailyReport.vaccine_remaining !== undefined && (editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')) && (
@@ -3443,28 +3605,69 @@ export default function History() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Catatan</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Catatan / Keterangan {isQtyMismatch && <span className="text-amber-600">(Perbedaan Terbit vs Guna)</span>}
+                  </label>
                   <input
                     type="text"
-                    placeholder="Pelayanan normal, kondisi rantai dingin, dll..."
+                    placeholder={isQtyMismatch ? 'Isi alasan perbedaan antara Terbit ICV dan Guna Vaksin...' : 'Pelayanan normal, kondisi rantai dingin, dll...'}
                     value={editingDailyReport.notes || ''}
                     onChange={(e) => setEditingDailyReport({ ...editingDailyReport, notes: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
+                    className={`w-full rounded-xl px-3 py-2 text-xs text-slate-800 border ${isQtyMismatch ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50 border-slate-200'}`}
                   />
+                  {isQtyMismatch && (
+                    <p className="text-[10px] text-amber-700 font-medium mt-1">
+                      Di web APIIK, kolom keterangan muncul saat Terbit ICV berbeda dengan Guna Vaksin.
+                    </p>
+                  )}
                 </div>
+
+                {/* Toggle Integrasi 2-Arah ke Web APIIK BKK Bandung */}
+                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={syncReportToApiik}
+                    onChange={(e) => setSyncReportToApiik(e.target.checked)}
+                    className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <div className="text-xs">
+                    <div className="font-bold text-emerald-900">
+                      Kirim & Sinkronkan Langsung ke Web APIIK BKK Bandung
+                    </div>
+                    <p className="text-[11px] text-emerald-700/90 mt-0.5 leading-snug">
+                      {editingOnlineId
+                        ? `Otomatis memperbarui data di apiik.bkkbandung.net (#${editingOnlineId}) lalu menarik ulang hasil sinkronnya.`
+                        : 'Otomatis membuat/memperbarui data di apiik.bkkbandung.net agar tampilan SIVAKSIN & Web APIIK selalu sama.'}
+                    </p>
+                  </div>
+                </label>
 
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     type="submit"
-                    className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
+                    disabled={isSavingDailyReport}
+                    className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   >
-                    <Check size={16} />
-                    <span>Simpan Laporan Harian</span>
+                    {isSavingDailyReport ? (
+                      <>
+                        <RefreshCw size={15} className="animate-spin" />
+                        <span>{syncReportToApiik ? 'Mengirim ke APIIK BKK...' : 'Menyimpan...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check size={16} />
+                        <span>{syncReportToApiik ? 'Simpan & Kirim ke APIIK' : 'Simpan Lokal Saja'}</span>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsDailyReportModalOpen(false)}
-                    className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl cursor-pointer"
+                    disabled={isSavingDailyReport}
+                    onClick={() => {
+                      setIsDailyReportModalOpen(false);
+                      setDailyReportError(null);
+                    }}
+                    className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl cursor-pointer disabled:opacity-50"
                   >
                     Batal
                   </button>
@@ -3472,7 +3675,8 @@ export default function History() {
               </form>
             </motion.div>
           </div>
-        )}
+          );
+        })()}
       </AnimatePresence>
 
       {/* ==================================================================== */}
