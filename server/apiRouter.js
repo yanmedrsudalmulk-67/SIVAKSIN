@@ -3,7 +3,7 @@ const sessions = new Map();
 const publicUser = ({ password, ...user }) => user;
 import { getDb, saveDb, saveUploadedFile } from './dbHandler.js';
 import { getTunnelStatus, startTunnel, stopTunnel } from './tunnelManager.js';
-import { syncFromApiik, getSyncStatus, startAutoSync } from './apiikService.js';
+import { syncFromApiik, getSyncStatus, startAutoSync, pushDailyReportToApiik, mapVaccineToApiik, extractOnlineId, normalizeReportNumbers } from './apiikService.js';
 import { syncBookingToSimrs, deleteBookingFromSimrs, testSimrsConnection, updateSimrsDoctor, DEFAULT_SIMRS_CONFIG } from './simrsService.js';
 import { extractIdentityDocument } from './identityOcrService.js';
 
@@ -420,34 +420,289 @@ export async function handleLocalApi(req, res, next) {
   }
 
   if (pathname === '/api/daily-reports' && req.method === 'POST') {
-    readBody((err, body) => {
-      if (err) return sendJson(400, { error: 'Invalid JSON' });
+    readBody(async (err, body) => {
+      if (err || !body || typeof body !== 'object') return sendJson(400, { error: 'Invalid JSON' });
       const db = getDb();
       db.daily_usage_reports = db.daily_usage_reports || [];
 
-      const newReport = {
-        id: body.id || `rep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        date: body.date || new Date().toISOString().split('T')[0],
-        updated_at: body.updated_at || new Date().toLocaleString('id-ID'),
-        clinic: body.clinic || 'RSUD AL-MULK',
-        vaccine_id: body.vaccine_id || 'v1',
-        vaccine_name: body.vaccine_name || 'Meningitis Polysakarida',
-        icv_issued: Number(body.icv_issued) || 0,
-        vaccine_used: Number(body.vaccine_used) || 0,
-        icv_remaining: Number(body.icv_remaining) ?? (db.app_settings?.eicv_stock ?? 18),
-        vaccine_remaining: Number(body.vaccine_remaining) ?? 0,
-        notes: body.notes || ''
+      const vacMeta = mapVaccineToApiik(body.vaccine_id, body.vaccine_name);
+      const nums = normalizeReportNumbers(body);
+      const nowIso = new Date();
+      const formatNowLocal = () => {
+        const y = nowIso.getFullYear();
+        const m = String(nowIso.getMonth() + 1).padStart(2, '0');
+        const d = String(nowIso.getDate()).padStart(2, '0');
+        const hh = String(nowIso.getHours()).padStart(2, '0');
+        const mm = String(nowIso.getMinutes()).padStart(2, '0');
+        const ss = String(nowIso.getSeconds()).padStart(2, '0');
+        return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+      };
+      const reportDate = String(body.date || formatNowLocal().slice(0, 10)).slice(0, 10);
+
+      // Find existing row by id, online_id, or (same date + same APIIK vaccine)
+      const incomingOnlineId = extractOnlineId(body);
+      const existingIndex = db.daily_usage_reports.findIndex(r =>
+        (body.id && r.id === body.id) ||
+        (incomingOnlineId && extractOnlineId(r) === incomingOnlineId) ||
+        (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+      );
+      const existingRow = existingIndex !== -1 ? db.daily_usage_reports[existingIndex] : null;
+      const resolvedOnlineId = incomingOnlineId || (existingRow ? extractOnlineId(existingRow) : null);
+
+      const candidateReport = {
+        ...(existingRow || {}),
+        id: resolvedOnlineId ? `rep_${resolvedOnlineId}` : (existingRow?.id || body.id || `rep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`),
+        ...(resolvedOnlineId ? { online_id: resolvedOnlineId } : {}),
+        date: reportDate,
+        updated_at: formatNowLocal(),
+        clinic: body.clinic || existingRow?.clinic || 'RSUD AL-MULK',
+        vaccine_id: vacMeta.localId,
+        vaccine_name: vacMeta.canonicalName,
+        icv_issued: nums.icv_issued,
+        vaccine_used: nums.vaccine_used,
+        icv_remaining: nums.icv_remaining,
+        vaccine_remaining: nums.vaccine_remaining,
+        notes: nums.notes,
       };
 
-      const existingIndex = db.daily_usage_reports.findIndex(r => r.id === newReport.id);
-      if (existingIndex !== -1) {
-        db.daily_usage_reports[existingIndex] = { ...db.daily_usage_reports[existingIndex], ...newReport };
-      } else {
-        db.daily_usage_reports.unshift(newReport);
+      const syncToApiik = body.sync_to_apiik !== false;
+
+      const applyLocalStocksFromReports = (targetDb) => {
+        targetDb.daily_usage_reports.sort((a, b) => {
+          if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+          return (b.updated_at || '').localeCompare(a.updated_at || '');
+        });
+        const latestM = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v1');
+        const latestP = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v2');
+        const latestF = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v3');
+        if (latestM && targetDb.vaccines) {
+          const v1 = targetDb.vaccines.find(v => v.id === 'v1');
+          if (v1 && latestM.vaccine_remaining !== undefined) v1.stock = latestM.vaccine_remaining;
+        }
+        if (latestP && targetDb.vaccines) {
+          const v2 = targetDb.vaccines.find(v => v.id === 'v2');
+          if (v2 && latestP.vaccine_remaining !== undefined) v2.stock = latestP.vaccine_remaining;
+        }
+        if (latestF && targetDb.vaccines) {
+          const v3 = targetDb.vaccines.find(v => v.id === 'v3');
+          if (v3 && latestF.vaccine_remaining !== undefined) v3.stock = latestF.vaccine_remaining;
+        }
+        targetDb.app_settings = targetDb.app_settings || {};
+        if (targetDb.daily_usage_reports[0]?.icv_remaining !== undefined) {
+          targetDb.app_settings.eicv_stock = targetDb.daily_usage_reports[0].icv_remaining;
+        }
+      };
+
+      if (syncToApiik) {
+        const pushRes = await pushDailyReportToApiik(candidateReport);
+
+        // If APIIK rejected due to validation rule (e.g. date restriction or required note), return 422 so user fixes in modal
+        if (!pushRes.ok && pushRes.validationError) {
+          return sendJson(pushRes.status || 422, {
+            success: false,
+            apiikSynced: false,
+            validationError: true,
+            error: pushRes.error,
+            errors: pushRes.errors || {}
+          });
+        }
+
+        if (pushRes.ok) {
+          // Re-read DB refreshed by post-push syncFromApiik(false)
+          const freshDb = getDb();
+          freshDb.daily_usage_reports = freshDb.daily_usage_reports || [];
+          const finalOnlineId = pushRes.online_id || resolvedOnlineId;
+
+          let savedIdx = freshDb.daily_usage_reports.findIndex(r =>
+            (finalOnlineId && extractOnlineId(r) === String(finalOnlineId)) ||
+            (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+          );
+
+          const syncedFields = {
+            ...candidateReport,
+            ...(finalOnlineId ? { id: `rep_${finalOnlineId}`, online_id: String(finalOnlineId) } : {}),
+            apiik_synced: true,
+            apiik_synced_at: new Date().toISOString(),
+            apiik_sync_error: null,
+          };
+
+          if (savedIdx !== -1) {
+            // Merge so older-page edits (not in first 15 rows of syncFromApiik) also update immediately in local DB
+            freshDb.daily_usage_reports[savedIdx] = {
+              ...freshDb.daily_usage_reports[savedIdx],
+              ...syncedFields,
+              updated_at: freshDb.daily_usage_reports[savedIdx].updated_at > syncedFields.updated_at
+                ? freshDb.daily_usage_reports[savedIdx].updated_at
+                : syncedFields.updated_at,
+            };
+          } else {
+            freshDb.daily_usage_reports.unshift(syncedFields);
+            savedIdx = 0;
+          }
+
+          applyLocalStocksFromReports(freshDb);
+          saveDb(freshDb);
+
+          const finalReport = freshDb.daily_usage_reports.find(r =>
+            (finalOnlineId && extractOnlineId(r) === String(finalOnlineId)) ||
+            (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+          ) || syncedFields;
+
+          return sendJson(pushRes.action === 'created' ? 201 : 200, {
+            success: true,
+            report: finalReport,
+            apiikSynced: true,
+            apiikAction: pushRes.action,
+            apiikMessage: pushRes.action === 'created'
+              ? 'Laporan baru berhasil dibuat & tersinkronisasi 2 arah ke Web APIIK BKK Bandung!'
+              : `Perubahan berhasil disimpan & tersinkronisasi ke Web APIIK BKK (ID #${finalOnlineId})!`,
+            dailyReports: freshDb.daily_usage_reports,
+            vaccines: freshDb.vaccines,
+            eicvStock: freshDb.app_settings?.eicv_stock,
+          });
+        }
+
+        // Network/server outage fallback: keep user data safe locally with retry badge
+        const localFallback = {
+          ...candidateReport,
+          apiik_synced: false,
+          apiik_sync_error: pushRes.error || 'Gagal terhubung ke portal APIIK BKK Bandung.',
+        };
+        if (existingIndex !== -1) {
+          db.daily_usage_reports[existingIndex] = localFallback;
+        } else {
+          db.daily_usage_reports.unshift(localFallback);
+        }
+        applyLocalStocksFromReports(db);
+        saveDb(db);
+
+        return sendJson(200, {
+          success: true,
+          report: localFallback,
+          apiikSynced: false,
+          apiikError: localFallback.apiik_sync_error,
+          apiikMessage: `Tersimpan di SIVAKSIN lokal, namun gagal kirim ke APIIK BKK (${localFallback.apiik_sync_error}). Klik "Kirim APIIK" pada baris tabel untuk mencoba lagi.`,
+          dailyReports: db.daily_usage_reports,
+          vaccines: db.vaccines,
+          eicvStock: db.app_settings?.eicv_stock,
+        });
       }
 
+      // Local-only save (when user explicitly disables 2-way APIIK toggle)
+      const localOnlyReport = {
+        ...candidateReport,
+        apiik_synced: false,
+        apiik_sync_error: null,
+      };
+      if (existingIndex !== -1) {
+        db.daily_usage_reports[existingIndex] = localOnlyReport;
+      } else {
+        db.daily_usage_reports.unshift(localOnlyReport);
+      }
+      applyLocalStocksFromReports(db);
       saveDb(db);
-      return sendJson(201, { success: true, report: newReport });
+
+      return sendJson(201, {
+        success: true,
+        report: localOnlyReport,
+        apiikSynced: false,
+        apiikMessage: 'Laporan disimpan secara lokal di SIVAKSIN (belum dikirim ke APIIK BKK).',
+        dailyReports: db.daily_usage_reports,
+        vaccines: db.vaccines,
+        eicvStock: db.app_settings?.eicv_stock,
+      });
+    });
+    return;
+  }
+
+  // Push / Retry single local daily report to APIIK BKK Bandung
+  const pushApiikReportMatch = pathname.match(/^\/api\/daily-reports\/([^/]+)\/push-apiik$/);
+  if (pushApiikReportMatch && req.method === 'POST') {
+    const reportId = decodeURIComponent(pushApiikReportMatch[1]);
+    const db = getDb();
+    db.daily_usage_reports = db.daily_usage_reports || [];
+    const targetIdx = db.daily_usage_reports.findIndex(r => r.id === reportId || (r.online_id && String(r.online_id) === reportId));
+    if (targetIdx === -1) {
+      return sendJson(404, { success: false, error: 'Laporan harian tidak ditemukan di database lokal.' });
+    }
+
+    const target = db.daily_usage_reports[targetIdx];
+    pushDailyReportToApiik(target).then((pushRes) => {
+      if (!pushRes.ok) {
+        const curDb = getDb();
+        const curIdx = (curDb.daily_usage_reports || []).findIndex(r => r.id === target.id);
+        if (curIdx !== -1) {
+          curDb.daily_usage_reports[curIdx].apiik_synced = false;
+          curDb.daily_usage_reports[curIdx].apiik_sync_error = pushRes.error || 'Gagal kirim ke APIIK BKK';
+          saveDb(curDb);
+        }
+        return sendJson(pushRes.status || 502, {
+          success: false,
+          apiikSynced: false,
+          validationError: Boolean(pushRes.validationError),
+          error: pushRes.error || 'Gagal mengirim laporan ke APIIK BKK Bandung.',
+        });
+      }
+
+      const freshDb = getDb();
+      freshDb.daily_usage_reports = freshDb.daily_usage_reports || [];
+      const finalOnlineId = pushRes.online_id || extractOnlineId(target);
+      const vacMeta = mapVaccineToApiik(target.vaccine_id, target.vaccine_name);
+
+      // Remove old temporary non-numeric local ID if APIIK assigned a new online_id row
+      if (finalOnlineId && target.id !== `rep_${finalOnlineId}`) {
+        freshDb.daily_usage_reports = freshDb.daily_usage_reports.filter(r => r.id !== target.id);
+      }
+
+      const freshIdx = freshDb.daily_usage_reports.findIndex(r =>
+        (finalOnlineId && extractOnlineId(r) === String(finalOnlineId)) ||
+        (r.date === target.date && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+      );
+
+      const merged = {
+        ...target,
+        ...(finalOnlineId ? { id: `rep_${finalOnlineId}`, online_id: String(finalOnlineId) } : {}),
+        vaccine_id: vacMeta.localId,
+        vaccine_name: vacMeta.canonicalName,
+        apiik_synced: true,
+        apiik_synced_at: new Date().toISOString(),
+        apiik_sync_error: null,
+      };
+
+      if (freshIdx !== -1) {
+        freshDb.daily_usage_reports[freshIdx] = {
+          ...freshDb.daily_usage_reports[freshIdx],
+          ...merged,
+        };
+      } else {
+        freshDb.daily_usage_reports.unshift(merged);
+      }
+
+      freshDb.daily_usage_reports.sort((a, b) => {
+        if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+        return (b.updated_at || '').localeCompare(a.updated_at || '');
+      });
+      saveDb(freshDb);
+
+      const finalReport = freshDb.daily_usage_reports.find(r =>
+        (finalOnlineId && extractOnlineId(r) === String(finalOnlineId)) ||
+        (r.date === target.date && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+      ) || merged;
+
+      return sendJson(200, {
+        success: true,
+        report: finalReport,
+        apiikSynced: true,
+        apiikAction: pushRes.action,
+        apiikMessage: pushRes.action === 'created'
+          ? 'Berhasil dikirim & dibuat di Web APIIK BKK Bandung!'
+          : `Berhasil diperbarui di Web APIIK BKK Bandung (ID #${finalOnlineId})!`,
+        dailyReports: freshDb.daily_usage_reports,
+        vaccines: freshDb.vaccines,
+        eicvStock: freshDb.app_settings?.eicv_stock,
+      });
+    }).catch((pushErr) => {
+      return sendJson(502, { success: false, apiikSynced: false, error: pushErr.message || 'Gagal menghubungi APIIK BKK.' });
     });
     return;
   }
