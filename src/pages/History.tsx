@@ -58,6 +58,40 @@ const YEAR_OPTIONS = [
   { value: '2028', label: '2028' },
 ];
 
+// Katalog 19 jenis vaksin resmi portal APIIK BKK Bandung (persis urutan form Buat Laporan ICV)
+const APIIK_VACCINE_CATALOG = [
+  { apiikId: '1', name: 'Yellow Fever', localId: 'v_yf' },
+  { apiikId: '2', name: 'Meningitis Polysakarida', localId: 'v1' },
+  { apiikId: '3', name: 'Meningitis Conjugate', localId: 'v1_conj' },
+  { apiikId: '4', name: 'Polio Injeksi (IPV)', localId: 'v2' },
+  { apiikId: '5', name: 'Rabies (VAR)', localId: 'v_rabies' },
+  { apiikId: '6', name: 'Measles, Mumps, Rubella (MMR)', localId: 'v_mmr' },
+  { apiikId: '7', name: 'Tifoid', localId: 'v_tifoid' },
+  { apiikId: '8', name: 'Varisela', localId: 'v_varisela' },
+  { apiikId: '9', name: 'Hepatitis A', localId: 'v_hepa' },
+  { apiikId: '10', name: 'Hepatitis B', localId: 'v_hepb' },
+  { apiikId: '11', name: 'Influenza', localId: 'v3' },
+  { apiikId: '12', name: 'Pneumokokus', localId: 'v_pneumo' },
+  { apiikId: '13', name: 'Rotavirus', localId: 'v_rota' },
+  { apiikId: '14', name: 'Japanese Ecephalitis', localId: 'v_je' },
+  { apiikId: '15', name: 'Herpes Zoster', localId: 'v_hz' },
+  { apiikId: '16', name: 'Dengue', localId: 'v_dengue' },
+  { apiikId: '17', name: 'Difteria (DT/td)', localId: 'v_difteria' },
+  { apiikId: '18', name: 'Tetanus', localId: 'v_tetanus' },
+  { apiikId: '19', name: 'Kolera Oral', localId: 'v_kolera' },
+];
+
+interface BatchVaccineDraftItem {
+  apiikId: string;
+  vaccine_id: string;
+  vaccine_name: string;
+  icv_issued: number;
+  vaccine_used: number;
+  icv_remaining: number;
+  vaccine_remaining: number;
+  notes: string;
+}
+
 export default function History() {
   const navigate = useNavigate();
   const { 
@@ -168,6 +202,9 @@ export default function History() {
 
   const [isDailyReportModalOpen, setIsDailyReportModalOpen] = useState(false);
   const [editingDailyReport, setEditingDailyReport] = useState<Partial<DailyUsageReport> | null>(null);
+  const [batchReportItems, setBatchReportItems] = useState<BatchVaccineDraftItem[]>([]);
+  const [isVaccineDropdownOpen, setIsVaccineDropdownOpen] = useState(false);
+  const [vaccineSearchQuery, setVaccineSearchQuery] = useState('');
   const [syncReportToApiik, setSyncReportToApiik] = useState<boolean>(true);
   const [isSavingDailyReport, setIsSavingDailyReport] = useState<boolean>(false);
   const [dailyReportError, setDailyReportError] = useState<string | null>(null);
