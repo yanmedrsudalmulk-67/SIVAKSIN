@@ -674,7 +674,7 @@ export async function updateDailyReportInApiik(onlineId, report, deps = {}) {
   const authFn = deps.authenticateFn || (() => authenticateApiik(httpRequest));
   const nums = normalizeReportNumbers(report);
 
-  const session = await authFn();
+  const session = deps.session || await authFn();
   let cookies = session.cookies;
 
   const editUrl = `${APIIK_BASE_URL}/laporan-penggunaan-icv/${cleanOnlineId}/edit`;
@@ -824,6 +824,124 @@ export async function pushDailyReportToApiik(report, deps = {}) {
     return pushResult;
   } catch (err) {
     console.error('[APIIK Push] Error:', err.message);
+    syncStatus.lastPushTime = new Date().toISOString();
+    syncStatus.lastPushResult = { ok: false, error: err.message };
+    return {
+      ok: false,
+      status: 502,
+      error: err.message || 'Gagal menghubungi portal APIIK BKK Bandung.',
+    };
+  }
+}
+
+/**
+ * Push multiple daily reports at once (creating new ones in a single multi-vaccine APIIK form submission
+ * and updating any that already exist on APIIK), sharing a single authenticated session.
+ */
+export async function pushDailyReportsBatchToApiik(reports = [], deps = {}) {
+  try {
+    if (!Array.isArray(reports) || reports.length === 0) {
+      return { ok: false, validationError: true, status: 400, error: 'Pilih minimal satu jenis vaksin.' };
+    }
+
+    const httpRequest = deps.httpRequest || request;
+    const authFn = deps.authenticateFn || (() => authenticateApiik(httpRequest));
+
+    let localReports = [];
+    if (!deps.skipLocalLookup && fs.existsSync(DB_PATH)) {
+      try {
+        const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+        localReports = db.daily_usage_reports || [];
+      } catch {
+        localReports = [];
+      }
+    }
+
+    const toCreate = [];
+    const toUpdate = [];
+
+    for (const report of reports) {
+      const vaccineInfo = mapVaccineToApiik(report.vaccine_id, report.vaccine_name);
+      let onlineId = extractOnlineId(report);
+      if (!onlineId && localReports.length > 0) {
+        const existing = localReports.find(r => {
+          if (!r || r.date !== report.date) return false;
+          return mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vaccineInfo.apiikId && Boolean(extractOnlineId(r));
+        });
+        if (existing) onlineId = extractOnlineId(existing);
+      }
+
+      if (onlineId) {
+        toUpdate.push({ onlineId, report, vaccineInfo });
+      } else {
+        toCreate.push(report);
+      }
+    }
+
+    console.log(`[APIIK Batch Push] Creating ${toCreate.length}, updating ${toUpdate.length} report(s)...`);
+
+    const session = deps.session || await authFn();
+    let createdCount = 0;
+    let updatedCount = 0;
+    const itemResults = [];
+
+    if (toCreate.length > 0) {
+      const createRes = await createDailyReportsBatchInApiik(toCreate, { ...deps, httpRequest, session });
+      if (!createRes.ok) {
+        syncStatus.lastPushTime = new Date().toISOString();
+        syncStatus.lastPushResult = { ok: false, error: createRes.error };
+        return createRes;
+      }
+      createdCount = createRes.count || toCreate.length;
+      itemResults.push({
+        action: 'created',
+        count: createdCount,
+        online_id: createRes.online_id || null,
+        vaccines: createRes.canonicalVaccineNames || [],
+      });
+    }
+
+    for (const item of toUpdate) {
+      const updRes = await updateDailyReportInApiik(item.onlineId, item.report, { ...deps, httpRequest, session });
+      if (!updRes.ok) {
+        syncStatus.lastPushTime = new Date().toISOString();
+        syncStatus.lastPushResult = { ok: false, error: updRes.error, vaccine: item.vaccineInfo.canonicalName };
+        return {
+          ...updRes,
+          error: `[${item.vaccineInfo.canonicalName}] ${updRes.error}`,
+        };
+      }
+      updatedCount++;
+      itemResults.push({
+        action: 'updated',
+        online_id: item.onlineId,
+        vaccine: item.vaccineInfo.canonicalName,
+      });
+    }
+
+    syncStatus.lastPushTime = new Date().toISOString();
+    syncStatus.lastPushResult = {
+      ok: true,
+      action: createdCount > 0 && updatedCount > 0 ? 'mixed' : (createdCount > 0 ? 'created' : 'updated'),
+      createdCount,
+      updatedCount,
+      date: reports[0]?.date,
+    };
+
+    if (!deps.skipPostSync) {
+      await waitForSyncIdle(8000);
+      await syncFromApiik(false);
+    }
+
+    return {
+      ok: true,
+      action: createdCount > 0 && updatedCount > 0 ? 'mixed' : (createdCount > 0 ? 'created' : 'updated'),
+      createdCount,
+      updatedCount,
+      items: itemResults,
+    };
+  } catch (err) {
+    console.error('[APIIK Batch Push] Error:', err.message);
     syncStatus.lastPushTime = new Date().toISOString();
     syncStatus.lastPushResult = { ok: false, error: err.message };
     return {
