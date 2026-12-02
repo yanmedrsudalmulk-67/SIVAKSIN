@@ -485,16 +485,31 @@ async function waitForSyncIdle(maxWaitMs = 8000) {
 }
 
 /**
- * Create a new daily usage report directly on APIIK BKK Bandung via Livewire/Filament.
+ * Create one or multiple daily usage reports simultaneously on APIIK BKK Bandung
+ * in a single Livewire/Filament form submission (matching APIIK's multi-select Jenis Vaksin).
  */
-export async function createDailyReportInApiik(report, deps = {}) {
+export async function createDailyReportsBatchInApiik(reports = [], deps = {}) {
+  if (!Array.isArray(reports) || reports.length === 0) {
+    return { ok: false, validationError: true, status: 400, error: 'Pilih minimal satu jenis vaksin untuk dilaporkan.' };
+  }
+
   const httpRequest = deps.httpRequest || request;
   const authFn = deps.authenticateFn || (() => authenticateApiik(httpRequest));
-  const vaccineInfo = mapVaccineToApiik(report.vaccine_id, report.vaccine_name);
-  const nums = normalizeReportNumbers(report);
-  const vid = vaccineInfo.apiikId;
 
-  const session = await authFn();
+  // Deduplicate by APIIK vaccine ID while keeping order
+  const dedupedMap = new Map();
+  for (const r of reports) {
+    const vaccineInfo = mapVaccineToApiik(r.vaccine_id, r.vaccine_name);
+    dedupedMap.set(vaccineInfo.apiikId, {
+      report: r,
+      vaccineInfo,
+      vid: vaccineInfo.apiikId,
+      nums: normalizeReportNumbers(r),
+    });
+  }
+  const items = [...dedupedMap.values()];
+
+  const session = deps.session || await authFn();
   let cookies = session.cookies;
 
   const createUrl = `${APIIK_BASE_URL}/laporan-penggunaan-icv/create`;
@@ -523,7 +538,7 @@ export async function createDailyReportInApiik(report, deps = {}) {
   const csrfToken = meta.csrfToken || session.csrfToken;
   const snapData = meta.snapshotObj?.data?.data?.[0] || {};
   const snapDateStr = String(snapData.tgl_pelaporan || '').slice(0, 10);
-  const targetDateStr = String(report.date || snapDateStr).trim().slice(0, 10);
+  const targetDateStr = String(items[0].report.date || snapDateStr).trim().slice(0, 10);
 
   // Check APIIK DatePicker restriction (minDate..maxDate) before submitting
   const minDateOnly = meta.minDate ? meta.minDate.slice(0, 10) : null;
@@ -537,9 +552,9 @@ export async function createDailyReportInApiik(report, deps = {}) {
     };
   }
 
-  // Step 1: Select vaccine type (triggers dynamic vaccine fields on Filament form)
+  // Step 1: Select all vaccine types at once (triggers dynamic per-vaccine fieldsets on Filament form)
   const step1Updates = {
-    'data.jenis_vaksin': [vid],
+    'data.jenis_vaksin': items.map(it => it.vid),
   };
   if (targetDateStr && targetDateStr !== snapDateStr) {
     step1Updates['data.tgl_pelaporan'] = buildApiikDateTime(targetDateStr, snapData.tgl_pelaporan);
@@ -565,13 +580,14 @@ export async function createDailyReportInApiik(report, deps = {}) {
     };
   }
 
-  // Step 2: Populate numeric quantities (runs wire:model.live so keterangan field unlocks if terbit != guna)
-  const step2Updates = {
-    [`data.data.${vid}.jml_terbit_icv`]: String(nums.icv_issued),
-    [`data.data.${vid}.jml_guna_vaksin`]: String(nums.vaccine_used),
-    [`data.data.${vid}.sisa_icv`]: String(nums.icv_remaining),
-    [`data.data.${vid}.sisa_vaksin`]: String(nums.vaccine_remaining),
-  };
+  // Step 2: Populate numeric quantities for all selected vaccines
+  const step2Updates = {};
+  for (const it of items) {
+    step2Updates[`data.data.${it.vid}.jml_terbit_icv`] = String(it.nums.icv_issued);
+    step2Updates[`data.data.${it.vid}.jml_guna_vaksin`] = String(it.nums.vaccine_used);
+    step2Updates[`data.data.${it.vid}.sisa_icv`] = String(it.nums.icv_remaining);
+    step2Updates[`data.data.${it.vid}.sisa_vaksin`] = String(it.nums.vaccine_remaining);
+  }
 
   const step2 = await sendLivewireUpdate({
     cookies,
@@ -593,10 +609,12 @@ export async function createDailyReportInApiik(report, deps = {}) {
     };
   }
 
-  // Step 3: Populate keterangan (when provided or when terbit != guna) and call Filament `create`
+  // Step 3: Populate keterangan for each vaccine when provided or when terbit != guna, and call Filament `create`
   const step3Updates = {};
-  if (nums.notes || nums.icv_issued !== nums.vaccine_used) {
-    step3Updates[`data.data.${vid}.keterangan`] = nums.notes;
+  for (const it of items) {
+    if (it.nums.notes || it.nums.icv_issued !== it.nums.vaccine_used) {
+      step3Updates[`data.data.${it.vid}.keterangan`] = it.nums.notes;
+    }
   }
 
   const step3 = await sendLivewireUpdate({
@@ -621,15 +639,26 @@ export async function createDailyReportInApiik(report, deps = {}) {
   }
 
   const redirectMatch = String(step3.parsed.redirect || '').match(/laporan-penggunaan-icv\/(\d+)/);
+  const first = items[0];
   return {
     ok: true,
     action: 'created',
-    online_id: redirectMatch ? redirectMatch[1] : null,
+    online_id: items.length === 1 && redirectMatch ? redirectMatch[1] : null,
     redirect: step3.parsed.redirect,
-    apiikVaccineId: vid,
-    canonicalVaccineName: vaccineInfo.canonicalName,
-    message: step3.parsed.successMessages?.[0] || 'Laporan baru berhasil dibuat di portal APIIK BKK Bandung.',
+    apiikVaccineId: first.vid,
+    apiikVaccineIds: items.map(it => it.vid),
+    canonicalVaccineName: first.vaccineInfo.canonicalName,
+    canonicalVaccineNames: items.map(it => it.vaccineInfo.canonicalName),
+    count: items.length,
+    message: step3.parsed.successMessages?.[0] || `${items.length} laporan baru berhasil dibuat sekaligus di portal APIIK BKK Bandung.`,
   };
+}
+
+/**
+ * Create a new daily usage report directly on APIIK BKK Bandung via Livewire/Filament.
+ */
+export async function createDailyReportInApiik(report, deps = {}) {
+  return createDailyReportsBatchInApiik([report], deps);
 }
 
 /**
