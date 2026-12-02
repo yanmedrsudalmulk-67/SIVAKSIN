@@ -1239,10 +1239,27 @@ export default function History() {
   };
 
   const getCanonicalApiikVaccineName = (vaccineId?: string, fallbackName?: string) => {
-    if (vaccineId === 'v1') return 'Meningitis Polysakarida';
-    if (vaccineId === 'v2') return 'Polio Injeksi (IPV)';
-    if (vaccineId === 'v3') return 'Influenza';
+    const byLocal = APIIK_VACCINE_CATALOG.find(v => v.localId === vaccineId || v.apiikId === vaccineId);
+    if (byLocal) return byLocal.name;
+    if (fallbackName) {
+      const lower = fallbackName.toLowerCase();
+      const byName = APIIK_VACCINE_CATALOG.find(v => v.name.toLowerCase() === lower);
+      if (byName) return byName.name;
+    }
     return fallbackName || 'Meningitis Polysakarida';
+  };
+
+  const getApiikVaccineIdForReport = (report?: Partial<DailyUsageReport> | null): string => {
+    if (!report) return '2';
+    const byLocal = APIIK_VACCINE_CATALOG.find(v => v.localId === report.vaccine_id || v.apiikId === report.vaccine_id);
+    if (byLocal) return byLocal.apiikId;
+    const lower = (report.vaccine_name || '').toLowerCase();
+    if (lower.includes('meningitis') && lower.includes('conjugate')) return '3';
+    if (lower.includes('meningitis')) return '2';
+    if (lower.includes('polio') || lower.includes('ipv')) return '4';
+    if (lower.includes('influenza') || lower.includes('flu')) return '11';
+    const byName = APIIK_VACCINE_CATALOG.find(v => v.name.toLowerCase() === lower);
+    return byName ? byName.apiikId : '2';
   };
 
   const getReportOnlineId = (report?: Partial<DailyUsageReport> | null): string | null => {
@@ -1260,21 +1277,61 @@ export default function History() {
     return `${y}-${m}-${d}`;
   };
 
+  const createBatchDraftForCatalogItem = (
+    opt: typeof APIIK_VACCINE_CATALOG[number],
+    fallbackIcvRemaining?: number
+  ): BatchVaccineDraftItem => {
+    const localVac = vaccines.find(v => v.id === opt.localId);
+    const latestRep = dailyReports.find(r => getApiikVaccineIdForReport(r) === opt.apiikId);
+    return {
+      apiikId: opt.apiikId,
+      vaccine_id: opt.localId,
+      vaccine_name: opt.name,
+      icv_issued: 0,
+      vaccine_used: 0,
+      icv_remaining: fallbackIcvRemaining ?? eicvStock ?? latestRep?.icv_remaining ?? 18,
+      vaccine_remaining: localVac?.stock ?? latestRep?.vaccine_remaining ?? 0,
+      notes: '',
+    };
+  };
+
+  const addBatchVaccineOption = (opt: typeof APIIK_VACCINE_CATALOG[number]) => {
+    setBatchReportItems(prev => {
+      if (prev.some(item => item.apiikId === opt.apiikId)) return prev;
+      const lastIcv = prev.length > 0 ? prev[prev.length - 1].icv_remaining : undefined;
+      return [...prev, createBatchDraftForCatalogItem(opt, lastIcv)];
+    });
+    setVaccineSearchQuery('');
+    setDailyReportError(null);
+  };
+
+  const removeBatchVaccineOption = (apiikId: string) => {
+    setBatchReportItems(prev => prev.filter(item => item.apiikId !== apiikId));
+  };
+
+  const updateBatchVaccineItem = (apiikId: string, patch: Partial<BatchVaccineDraftItem>) => {
+    setBatchReportItems(prev =>
+      prev.map(item => (item.apiikId === apiikId ? { ...item, ...patch } : item))
+    );
+  };
+
   const openNewDailyReportModal = () => {
     const todayStr = getLocalTodayIso();
-    const defaultVac = vaccines.find(v => v.id === 'v1') || vaccines[0];
-    const defaultVacId = defaultVac?.id || 'v1';
+    const defaultOpt = APIIK_VACCINE_CATALOG.find(v => v.localId === 'v1') || APIIK_VACCINE_CATALOG[1];
     setEditingDailyReport({
       date: todayStr,
       clinic: 'RSUD AL-MULK',
-      vaccine_id: defaultVacId,
-      vaccine_name: getCanonicalApiikVaccineName(defaultVacId, defaultVac?.name),
+      vaccine_id: defaultOpt.localId,
+      vaccine_name: defaultOpt.name,
       icv_issued: 0,
       vaccine_used: 0,
       icv_remaining: eicvStock ?? 18,
-      vaccine_remaining: defaultVac?.stock ?? 0,
+      vaccine_remaining: vaccines.find(v => v.id === defaultOpt.localId)?.stock ?? 0,
       notes: ''
     });
+    setBatchReportItems([createBatchDraftForCatalogItem(defaultOpt)]);
+    setIsVaccineDropdownOpen(false);
+    setVaccineSearchQuery('');
     setSyncReportToApiik(true);
     setDailyReportError(null);
     setIsDailyReportModalOpen(true);
@@ -1282,6 +1339,9 @@ export default function History() {
 
   const openEditDailyReportModal = (report: DailyUsageReport) => {
     setEditingDailyReport({ ...report });
+    setBatchReportItems([]);
+    setIsVaccineDropdownOpen(false);
+    setVaccineSearchQuery('');
     setSyncReportToApiik(true);
     setDailyReportError(null);
     setIsDailyReportModalOpen(true);
@@ -1310,14 +1370,37 @@ export default function History() {
     e.preventDefault();
     if (!editingDailyReport || isSavingDailyReport) return;
 
+    const editingOnlineId = getReportOnlineId(editingDailyReport);
+    const isEditingExisting = Boolean(editingDailyReport.id || editingOnlineId);
+
+    if (!isEditingExisting && batchReportItems.length === 0) {
+      setDailyReportError('Pilih minimal satu jenis vaksin terlebih dahulu.');
+      return;
+    }
+
     setIsSavingDailyReport(true);
     setDailyReportError(null);
     try {
-      const res = await addDailyReport({
-        ...editingDailyReport,
-        vaccine_name: getCanonicalApiikVaccineName(editingDailyReport.vaccine_id, editingDailyReport.vaccine_name),
-        sync_to_apiik: syncReportToApiik,
-      });
+      const res = isEditingExisting
+        ? await addDailyReport({
+            ...editingDailyReport,
+            vaccine_name: getCanonicalApiikVaccineName(editingDailyReport.vaccine_id, editingDailyReport.vaccine_name),
+            sync_to_apiik: syncReportToApiik,
+          })
+        : await addDailyReport({
+            date: editingDailyReport.date || getLocalTodayIso(),
+            clinic: editingDailyReport.clinic || 'RSUD AL-MULK',
+            sync_to_apiik: syncReportToApiik,
+            items: batchReportItems.map(item => ({
+              vaccine_id: item.vaccine_id,
+              vaccine_name: item.vaccine_name,
+              icv_issued: item.icv_issued,
+              vaccine_used: item.vaccine_used,
+              icv_remaining: item.icv_remaining,
+              vaccine_remaining: item.vaccine_remaining,
+              notes: item.notes,
+            })),
+          });
 
       if (res.success) {
         if (res.apiikSynced) {
@@ -1326,6 +1409,9 @@ export default function History() {
         showToast(res.apiikMessage || 'Laporan harian berhasil disimpan!');
         setIsDailyReportModalOpen(false);
         setEditingDailyReport(null);
+        setBatchReportItems([]);
+        setIsVaccineDropdownOpen(false);
+        setVaccineSearchQuery('');
         setDailyReportError(null);
       } else {
         setDailyReportError(res.error || 'Gagal menyimpan laporan harian.');
