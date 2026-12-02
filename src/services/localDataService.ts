@@ -423,9 +423,29 @@ export interface DailyUsageReport {
   sync_to_apiik?: boolean;
 }
 
+export interface DailyUsageReportBatchItem {
+  id?: string;
+  online_id?: string;
+  vaccine_id: string;
+  vaccine_name: string;
+  icv_issued: number;
+  vaccine_used: number;
+  icv_remaining: number;
+  vaccine_remaining: number;
+  notes?: string;
+}
+
+export interface DailyUsageReportBatchPayload {
+  date: string;
+  clinic: string;
+  sync_to_apiik?: boolean;
+  items: DailyUsageReportBatchItem[];
+}
+
 export interface SaveDailyReportResult {
   success: boolean;
   report?: DailyUsageReport;
+  reports?: DailyUsageReport[];
   apiikSynced?: boolean;
   apiikAction?: 'created' | 'updated';
   apiikMessage?: string;
@@ -474,7 +494,9 @@ export const fetchDailyReportsLocal = async (params?: { from?: string; to?: stri
   return cached ? JSON.parse(cached) : [];
 };
 
-export const saveDailyReportLocal = async (report: Partial<DailyUsageReport>): Promise<SaveDailyReportResult> => {
+export const saveDailyReportLocal = async (
+  report: Partial<DailyUsageReport> | DailyUsageReportBatchPayload
+): Promise<SaveDailyReportResult> => {
   try {
     const res = await fetch(`${API_BASE}/api/daily-reports`, {
       method: 'POST',
@@ -492,6 +514,7 @@ export const saveDailyReportLocal = async (report: Partial<DailyUsageReport>): P
       return {
         success: true,
         report: data.report,
+        reports: data.reports,
         apiikSynced: Boolean(data.apiikSynced),
         apiikAction: data.apiikAction,
         apiikMessage: data.apiikMessage,

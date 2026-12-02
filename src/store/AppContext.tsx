@@ -25,6 +25,7 @@ import {
   syncBookingToSimrsLocal,
   postponeBookingLocal,
   type DailyUsageReport,
+  type DailyUsageReportBatchPayload,
   type SaveDailyReportResult,
   type StockMutation
 } from '../services/appDataSupabaseService';
@@ -136,7 +137,7 @@ interface AppContextType extends AppState {
   uploadOfficialEicv: (bookingId: string, fileUrl: string, fileName?: string) => Promise<void>;
   dailyReports: DailyUsageReport[];
   stockMutations: StockMutation[];
-  addDailyReport: (report: Partial<DailyUsageReport>) => Promise<SaveDailyReportResult>;
+  addDailyReport: (report: Partial<DailyUsageReport> | DailyUsageReportBatchPayload) => Promise<SaveDailyReportResult>;
   pushDailyReportToApiik: (reportId: string) => Promise<SaveDailyReportResult>;
   addStockMutation: (mutation: any) => Promise<{ success: boolean; error?: string }>;
   fetchReports: (params?: { from?: string; to?: string; vaccine?: string }) => Promise<DailyUsageReport[]>;
@@ -1182,11 +1183,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await deleteBookingInSupabase(id);
   };
 
-  const addDailyReport = async (report: Partial<DailyUsageReport>): Promise<SaveDailyReportResult> => {
+  const addDailyReport = async (
+    report: Partial<DailyUsageReport> | DailyUsageReportBatchPayload
+  ): Promise<SaveDailyReportResult> => {
     const res = await saveDailyReportToSupabase(report);
     if (res.success) {
       if (Array.isArray(res.dailyReports)) {
         setDailyReports(res.dailyReports);
+      } else if (Array.isArray(res.reports) && res.reports.length > 0) {
+        const addedIds = new Set(res.reports.map(r => r.id));
+        setDailyReports(prev => [...res.reports!, ...prev.filter(r => !addedIds.has(r.id))]);
       } else if (res.report) {
         setDailyReports(prev => [res.report!, ...prev.filter(r => r.id !== res.report!.id)]);
       }

@@ -26,6 +26,8 @@ import {
   syncAllBookingsToSimrsLocal,
   getSimrsStatusLocal,
   type DailyUsageReport,
+  type DailyUsageReportBatchItem,
+  type DailyUsageReportBatchPayload,
   type SaveDailyReportResult,
   type StockMutation,
   type LocalVaccine,
@@ -38,7 +40,7 @@ export interface VaccineData extends LocalVaccine {}
 export interface BookingData extends LocalBooking {}
 export interface UserProfileData extends LocalUser {}
 export interface AppSettingsData extends LocalSettings {}
-export type { DailyUsageReport, SaveDailyReportResult, StockMutation };
+export type { DailyUsageReport, DailyUsageReportBatchItem, DailyUsageReportBatchPayload, SaveDailyReportResult, StockMutation };
 
 // ==========================================
 // 1. VAKSIN SERVICES
@@ -117,7 +119,9 @@ export const fetchDailyReportsFromSupabase = async (params?: { from?: string; to
   return await fetchDailyReportsLocal(params);
 };
 
-export const saveDailyReportToSupabase = async (report: Partial<DailyUsageReport>): Promise<SaveDailyReportResult> => {
+export const saveDailyReportToSupabase = async (
+  report: Partial<DailyUsageReport> | DailyUsageReportBatchPayload
+): Promise<SaveDailyReportResult> => {
   return await saveDailyReportLocal(report);
 };
 
