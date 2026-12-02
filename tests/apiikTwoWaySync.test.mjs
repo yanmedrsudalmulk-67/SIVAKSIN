@@ -7,8 +7,10 @@ import {
   extractLivewirePageMeta,
   parseLivewireUpdateResponse,
   createDailyReportInApiik,
+  createDailyReportsBatchInApiik,
   updateDailyReportInApiik,
   pushDailyReportToApiik,
+  pushDailyReportsBatchToApiik,
 } from '../server/apiikService.js';
 
 function encodeAttr(obj) {
@@ -299,4 +301,138 @@ test('updateDailyReportInApiik executes 2-step Livewire edit sequence and calls 
     'data.data.4.sisa_vaksin': '52',
   });
   assert.deepEqual(callsLog[2].body.components[0].calls, [{ path: '', method: 'save', params: [] }]);
+});
+
+test('createDailyReportsBatchInApiik submits multiple vaccines in a single Livewire create sequence', async () => {
+  const callsLog = [];
+  const fakeHttp = async (url, opts = {}) => {
+    callsLog.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.endsWith('/laporan-penggunaan-icv/create')) {
+      return { statusCode: 200, headers: {}, body: makeCreatePageHtml('2026-12-02') };
+    }
+    const reqPayload = JSON.parse(opts.body);
+    const comp = reqPayload.components[0];
+    return {
+      statusCode: 200,
+      headers: {},
+      body: JSON.stringify({
+        components: [{
+          snapshot: comp.snapshot,
+          effects: comp.calls.length > 0 ? { redirect: 'https://apiik.bkkbandung.net/laporan-penggunaan-icv' } : {},
+        }],
+      }),
+    };
+  };
+
+  const res = await createDailyReportsBatchInApiik(
+    [
+      {
+        date: '2026-12-02',
+        vaccine_id: 'v1',
+        vaccine_name: 'Meningitis Polysakarida',
+        icv_issued: 2,
+        vaccine_used: 2,
+        icv_remaining: 16,
+        vaccine_remaining: 14,
+        notes: '',
+      },
+      {
+        date: '2026-12-02',
+        vaccine_id: 'v2',
+        vaccine_name: 'Polio Injeksi (IPV)',
+        icv_issued: 0,
+        vaccine_used: 3,
+        icv_remaining: 16,
+        vaccine_remaining: 50,
+        notes: 'Polio tanpa cetak e-ICV baru',
+      },
+    ],
+    {
+      httpRequest: fakeHttp,
+      authenticateFn: async () => ({ cookies: 'session=ok', csrfToken: 'csrf-init' }),
+    }
+  );
+
+  assert.equal(res.ok, true);
+  assert.equal(res.action, 'created');
+  assert.equal(res.count, 2);
+  assert.deepEqual(res.apiikVaccineIds, ['2', '4']);
+  assert.equal(callsLog.length, 4); // 1 GET create + 3 POST livewire updates for BOTH vaccines together
+  assert.deepEqual(callsLog[1].body.components[0].updates, {
+    'data.jenis_vaksin': ['2', '4'],
+  });
+  assert.deepEqual(callsLog[2].body.components[0].updates, {
+    'data.data.2.jml_terbit_icv': '2',
+    'data.data.2.jml_guna_vaksin': '2',
+    'data.data.2.sisa_icv': '16',
+    'data.data.2.sisa_vaksin': '14',
+    'data.data.4.jml_terbit_icv': '0',
+    'data.data.4.jml_guna_vaksin': '3',
+    'data.data.4.sisa_icv': '16',
+    'data.data.4.sisa_vaksin': '50',
+  });
+  assert.deepEqual(callsLog[3].body.components[0].updates, {
+    'data.data.4.keterangan': 'Polio tanpa cetak e-ICV baru',
+  });
+  assert.deepEqual(callsLog[3].body.components[0].calls, [{ path: '', method: 'create', params: [] }]);
+});
+
+test('pushDailyReportsBatchToApiik authenticates once and handles mixed create + update', async () => {
+  let authCalls = 0;
+  const fakeHttp = async (url, opts = {}) => {
+    if (url.endsWith('/laporan-penggunaan-icv/create')) {
+      return { statusCode: 200, headers: {}, body: makeCreatePageHtml('2026-12-02') };
+    }
+    if (url.endsWith('/laporan-penggunaan-icv/250658/edit')) {
+      return { statusCode: 200, headers: {}, body: makeEditPageHtml('250658', 2, '2026-12-02') };
+    }
+    const reqPayload = JSON.parse(opts.body);
+    return {
+      statusCode: 200,
+      headers: {},
+      body: JSON.stringify({
+        components: [{ snapshot: reqPayload.components[0].snapshot, effects: {} }],
+      }),
+    };
+  };
+
+  const res = await pushDailyReportsBatchToApiik(
+    [
+      {
+        id: 'rep_250658',
+        online_id: '250658',
+        date: '2026-12-02',
+        vaccine_id: 'v1',
+        vaccine_name: 'Meningitis Polysakarida',
+        icv_issued: 1,
+        vaccine_used: 1,
+        icv_remaining: 17,
+        vaccine_remaining: 15,
+      },
+      {
+        date: '2026-12-02',
+        vaccine_id: 'v2',
+        vaccine_name: 'Polio Injeksi (IPV)',
+        icv_issued: 1,
+        vaccine_used: 1,
+        icv_remaining: 17,
+        vaccine_remaining: 54,
+      },
+    ],
+    {
+      httpRequest: fakeHttp,
+      authenticateFn: async () => {
+        authCalls++;
+        return { cookies: 'session=ok', csrfToken: 'csrf-init' };
+      },
+      skipPostSync: true,
+      skipLocalLookup: true,
+    }
+  );
+
+  assert.equal(res.ok, true);
+  assert.equal(res.action, 'mixed');
+  assert.equal(res.createdCount, 1);
+  assert.equal(res.updatedCount, 1);
+  assert.equal(authCalls, 1);
 });
