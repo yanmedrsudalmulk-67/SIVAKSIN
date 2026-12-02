@@ -3545,16 +3545,15 @@ export default function History() {
         {isDailyReportModalOpen && editingDailyReport && (() => {
           const editingOnlineId = getReportOnlineId(editingDailyReport);
           const isEditingExisting = Boolean(editingDailyReport.id || editingOnlineId);
-          const matchingApiikRow = !isEditingExisting
-            ? dailyReports.find(
-                r =>
-                  r.date === editingDailyReport.date &&
-                  r.vaccine_id === (editingDailyReport.vaccine_id || 'v1') &&
-                  Boolean(getReportOnlineId(r))
-              )
-            : null;
           const isQtyMismatch =
             (Number(editingDailyReport.icv_issued) || 0) !== (Number(editingDailyReport.vaccine_used) || 0);
+
+          const selectedApiikIds = new Set(batchReportItems.map(it => it.apiikId));
+          const availableVaccineOptions = APIIK_VACCINE_CATALOG.filter(opt => {
+            if (selectedApiikIds.has(opt.apiikId)) return false;
+            if (!vaccineSearchQuery.trim()) return true;
+            return opt.name.toLowerCase().includes(vaccineSearchQuery.trim().toLowerCase());
+          });
 
           return (
           <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
@@ -3562,14 +3561,19 @@ export default function History() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-auto"
+              className={`bg-white rounded-3xl ${isEditingExisting ? 'max-w-lg' : 'max-w-2xl'} w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 my-auto overflow-hidden`}
             >
-              <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-start justify-between px-6 pt-5 pb-3 border-b border-slate-100 shrink-0">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-lg uppercase tracking-wider">
                       Laporan Harian Penggunaan ICV
                     </span>
+                    {!isEditingExisting && (
+                      <span className="text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-lg">
+                        Multi-Vaksin ({batchReportItems.length} dipilih)
+                      </span>
+                    )}
                     {editingOnlineId && (
                       <span className="text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-lg">
                         APIIK #{editingOnlineId}
@@ -3588,6 +3592,7 @@ export default function History() {
                   disabled={isSavingDailyReport}
                   onClick={() => {
                     setIsDailyReportModalOpen(false);
+                    setIsVaccineDropdownOpen(false);
                     setDailyReportError(null);
                   }}
                   className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 cursor-pointer disabled:opacity-50"
@@ -3596,180 +3601,447 @@ export default function History() {
                 </button>
               </div>
 
-              {dailyReportError && (
-                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
-                  <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-600" />
-                  <span>{dailyReportError}</span>
-                </div>
-              )}
-
-              {matchingApiikRow && (
-                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col gap-2">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
-                    <span>
-                      Laporan <strong>{matchingApiikRow.vaccine_name}</strong> tanggal <strong>{matchingApiikRow.date}</strong> sudah ada di APIIK (<strong>#{getReportOnlineId(matchingApiikRow)}</strong>). Jika disimpan, data tersebut akan langsung <strong>diperbarui</strong> di APIIK agar tidak ganda.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditingDailyReport({ ...matchingApiikRow })}
-                    className="self-start px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
-                  >
-                    Muat Angka APIIK Saat Ini
-                  </button>
-                </div>
-              )}
-
-              <form onSubmit={handleDailyReportSubmit} className="space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Pelaporan</label>
-                    <input
-                      type="date"
-                      value={editingDailyReport.date || ''}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, date: e.target.value })}
-                      disabled={Boolean(editingOnlineId)}
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Klinik / RS</label>
-                    <input
-                      type="text"
-                      value={editingDailyReport.clinic || 'RSUD AL-MULK'}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, clinic: e.target.value })}
-                      disabled={Boolean(editingOnlineId)}
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Vaksin</label>
-                  <select
-                    value={editingDailyReport.vaccine_id || 'v1'}
-                    disabled={Boolean(editingOnlineId)}
-                    onChange={(e) => {
-                      const sel = vaccines.find(v => v.id === e.target.value);
-                      setEditingDailyReport({
-                        ...editingDailyReport,
-                        vaccine_id: e.target.value,
-                        vaccine_name: getCanonicalApiikVaccineName(e.target.value, sel?.name),
-                        vaccine_remaining: sel?.stock || 0
-                      });
-                    }}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
-                  >
-                    {vaccines.map(v => (
-                      <option key={v.id} value={v.id}>{getCanonicalApiikVaccineName(v.id, v.name)}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Terbit ICV (Sertifikat)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editingDailyReport.icv_issued ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_issued: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Guna Vaksin (Dosis)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editingDailyReport.vaccine_used ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_used: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Sisa ICV</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editingDailyReport.icv_remaining ?? 18}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')
-                        ? 'Sisa Vaksin Polio (Dosis)'
-                        : 'Sisa Vaksin (Vial)'}
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editingDailyReport.vaccine_remaining ?? 0}
-                      onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-                    />
-                    {editingDailyReport.vaccine_remaining !== undefined && (editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')) && (
-                      <span className="text-[10px] text-indigo-600 font-semibold block mt-1">
-                        Logika Vial: {Math.floor(editingDailyReport.vaccine_remaining / 5)} vial utuh {editingDailyReport.vaccine_remaining % 5 > 0 ? `+ 1 vial terbuka (${editingDailyReport.vaccine_remaining % 5} ds)` : ''} (1 vial = 5 org)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Catatan / Keterangan {isQtyMismatch && <span className="text-amber-600">(Perbedaan Terbit vs Guna)</span>}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={isQtyMismatch ? 'Isi alasan perbedaan antara Terbit ICV dan Guna Vaksin...' : 'Pelayanan normal, kondisi rantai dingin, dll...'}
-                    value={editingDailyReport.notes || ''}
-                    onChange={(e) => setEditingDailyReport({ ...editingDailyReport, notes: e.target.value })}
-                    className={`w-full rounded-xl px-3 py-2 text-xs text-slate-800 border ${isQtyMismatch ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50 border-slate-200'}`}
-                  />
-                  {isQtyMismatch && (
-                    <p className="text-[10px] text-amber-700 font-medium mt-1">
-                      Di web APIIK, kolom keterangan muncul saat Terbit ICV berbeda dengan Guna Vaksin.
-                    </p>
-                  )}
-                </div>
-
-                {/* Toggle Integrasi 2-Arah ke Web APIIK BKK Bandung */}
-                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={syncReportToApiik}
-                    onChange={(e) => setSyncReportToApiik(e.target.checked)}
-                    className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <div className="text-xs">
-                    <div className="font-bold text-emerald-900">
-                      Kirim & Sinkronkan Langsung ke Web APIIK BKK Bandung
+              <form onSubmit={handleDailyReportSubmit} className="flex flex-col flex-1 min-h-0">
+                <div className="px-6 py-4 space-y-4 overflow-y-auto flex-1">
+                  {dailyReportError && (
+                    <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
+                      <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-600" />
+                      <span>{dailyReportError}</span>
                     </div>
-                    <p className="text-[11px] text-emerald-700/90 mt-0.5 leading-snug">
-                      {editingOnlineId
-                        ? `Otomatis memperbarui data di apiik.bkkbandung.net (#${editingOnlineId}) lalu menarik ulang hasil sinkronnya.`
-                        : 'Otomatis membuat/memperbarui data di apiik.bkkbandung.net agar tampilan SIVAKSIN & Web APIIK selalu sama.'}
-                    </p>
-                  </div>
-                </label>
+                  )}
 
-                <div className="flex items-center gap-2 pt-2">
+                  {/* Baris Tanggal & Klinik/User (sama seperti Gambar 1 APIIK) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Tanggal Pelaporan<span className="text-red-500 ml-0.5">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={editingDailyReport.date || ''}
+                        onChange={(e) => setEditingDailyReport({ ...editingDailyReport, date: e.target.value })}
+                        disabled={Boolean(editingOnlineId)}
+                        required
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">User / Klinik / RS</label>
+                      <input
+                        type="text"
+                        value={editingDailyReport.clinic || 'RSUD AL-MULK'}
+                        onChange={(e) => setEditingDailyReport({ ...editingDailyReport, clinic: e.target.value })}
+                        disabled={Boolean(editingOnlineId)}
+                        required
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  {!isEditingExisting ? (
+                    <>
+                      {/* MULTI-SELECT JENIS VAKSIN (Persis Gambar 1 & 2 Web APIIK) */}
+                      <div className="relative">
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Jenis Vaksin<span className="text-red-500 ml-0.5">*</span>
+                        </label>
+                        <div
+                          onClick={() => setIsVaccineDropdownOpen(true)}
+                          className={`min-h-[44px] w-full rounded-xl px-2.5 py-2 bg-white border transition-all flex flex-wrap items-center gap-1.5 cursor-text ${
+                            isVaccineDropdownOpen
+                              ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                              : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {batchReportItems.map(item => (
+                            <span
+                              key={item.apiikId}
+                              className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs font-bold"
+                            >
+                              <span>{item.vaccine_name}</span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeBatchVaccineOption(item.apiikId);
+                                }}
+                                className="text-emerald-600 hover:text-emerald-900 rounded-full p-0.5 hover:bg-emerald-100 cursor-pointer"
+                                title={`Hapus ${item.vaccine_name}`}
+                              >
+                                <X size={12} />
+                              </button>
+                            </span>
+                          ))}
+
+                          <div className="flex-1 min-w-[140px] flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={vaccineSearchQuery}
+                              onFocus={() => setIsVaccineDropdownOpen(true)}
+                              onChange={(e) => {
+                                setVaccineSearchQuery(e.target.value);
+                                setIsVaccineDropdownOpen(true);
+                              }}
+                              placeholder={batchReportItems.length === 0 ? 'Pilih salah satu opsi...' : 'Tambah jenis vaksin lain...'}
+                              className="w-full text-xs text-slate-800 placeholder:text-slate-400 bg-transparent outline-none py-0.5 px-1"
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsVaccineDropdownOpen(prev => !prev);
+                              }}
+                              className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                            >
+                              <ChevronDown size={15} className={`transition-transform ${isVaccineDropdownOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isVaccineDropdownOpen && (
+                          <div className="mt-1.5 w-full max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-30 py-1">
+                            {availableVaccineOptions.length > 0 ? (
+                              availableVaccineOptions.map(opt => {
+                                const isLocalStock = vaccines.some(v => v.id === opt.localId);
+                                return (
+                                  <button
+                                    key={opt.apiikId}
+                                    type="button"
+                                    onClick={() => addBatchVaccineOption(opt)}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center justify-between transition-colors cursor-pointer"
+                                  >
+                                    <span>{opt.name}</span>
+                                    {isLocalStock && (
+                                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md">
+                                        Vaksin Aktif
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })
+                            ) : (
+                              <div className="px-3.5 py-2.5 text-xs text-slate-400 text-center">
+                                {vaccineSearchQuery ? 'Jenis vaksin tidak ditemukan' : 'Semua jenis vaksin sudah dipilih'}
+                              </div>
+                            )}
+                            <div className="border-t border-slate-100 px-3 py-1.5 flex justify-end bg-slate-50/70 sticky bottom-0">
+                              <button
+                                type="button"
+                                onClick={() => setIsVaccineDropdownOpen(false)}
+                                className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                              >
+                                Tutup Daftar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* FIELDSET PER VAKSIN (Persis Gambar 2 Web APIIK) */}
+                      {batchReportItems.length === 0 ? (
+                        <div className="p-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-1.5">
+                          <p className="text-xs font-bold text-slate-600">Belum ada jenis vaksin yang dipilih</p>
+                          <p className="text-[11px] text-slate-400">
+                            Klik kolom <strong>Jenis Vaksin</strong> di atas untuk memilih satu atau beberapa vaksin sekaligus.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {batchReportItems.map((item) => {
+                            const matchingRow = dailyReports.find(
+                              r =>
+                                r.date === editingDailyReport.date &&
+                                getApiikVaccineIdForReport(r) === item.apiikId &&
+                                Boolean(getReportOnlineId(r))
+                            );
+                            const isPolio = item.vaccine_id === 'v2' || item.vaccine_name.toLowerCase().includes('polio');
+                            const itemMismatch = (Number(item.icv_issued) || 0) !== (Number(item.vaccine_used) || 0);
+
+                            return (
+                              <fieldset
+                                key={item.apiikId}
+                                className="rounded-2xl border border-slate-200 bg-slate-50/35 p-4 space-y-3"
+                              >
+                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-black text-slate-800">
+                                      {item.vaccine_name}
+                                    </span>
+                                    {matchingRow && (
+                                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">
+                                        Ada di APIIK #{getReportOnlineId(matchingRow)} (akan diperbarui)
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    {matchingRow && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateBatchVaccineItem(item.apiikId, {
+                                            icv_issued: matchingRow.icv_issued ?? 0,
+                                            vaccine_used: matchingRow.vaccine_used ?? 0,
+                                            icv_remaining: matchingRow.icv_remaining ?? 0,
+                                            vaccine_remaining: matchingRow.vaccine_remaining ?? 0,
+                                            notes: matchingRow.notes || '',
+                                          })
+                                        }
+                                        className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                                      >
+                                        Muat Angka APIIK
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => removeBatchVaccineOption(item.apiikId)}
+                                      className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                                      title={`Hapus ${item.vaccine_name}`}
+                                    >
+                                      <X size={14} />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                      Jumlah Penerbitan e-ICV hari ini<span className="text-red-500 ml-0.5">*</span>
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      required
+                                      value={item.icv_issued}
+                                      onChange={(e) =>
+                                        updateBatchVaccineItem(item.apiikId, {
+                                          icv_issued: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                        })
+                                      }
+                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                      Sisa e-ICV hari ini<span className="text-red-500 ml-0.5">*</span>
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      required
+                                      value={item.icv_remaining}
+                                      onChange={(e) =>
+                                        updateBatchVaccineItem(item.apiikId, {
+                                          icv_remaining: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                        })
+                                      }
+                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                      Jumlah Penggunaan Vaksin<span className="text-red-500 ml-0.5">*</span>
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      required
+                                      value={item.vaccine_used}
+                                      onChange={(e) =>
+                                        updateBatchVaccineItem(item.apiikId, {
+                                          vaccine_used: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                        })
+                                      }
+                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                      {isPolio ? 'Sisa Vaksin hari ini (Dosis)' : 'Sisa Vaksin hari ini'}
+                                      <span className="text-red-500 ml-0.5">*</span>
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      required
+                                      value={item.vaccine_remaining}
+                                      onChange={(e) =>
+                                        updateBatchVaccineItem(item.apiikId, {
+                                          vaccine_remaining: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                        })
+                                      }
+                                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none"
+                                    />
+                                    {isPolio && (
+                                      <span className="text-[10px] text-indigo-600 font-semibold block mt-1">
+                                        Logika Vial: {Math.floor(item.vaccine_remaining / 5)} vial utuh{' '}
+                                        {item.vaccine_remaining % 5 > 0 ? `+ 1 vial terbuka (${item.vaccine_remaining % 5} ds)` : ''} (1 vial = 5 org)
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                    Catatan / Keterangan{' '}
+                                    {itemMismatch && (
+                                      <span className="text-amber-600">(Wajib/disarankan karena Terbit e-ICV ≠ Penggunaan Vaksin)</span>
+                                    )}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder={
+                                      itemMismatch
+                                        ? 'Isi alasan perbedaan antara Terbit e-ICV dan Penggunaan Vaksin...'
+                                        : 'Opsional: pelayanan normal, kondisi rantai dingin, dll...'
+                                    }
+                                    value={item.notes}
+                                    onChange={(e) => updateBatchVaccineItem(item.apiikId, { notes: e.target.value })}
+                                    className={`w-full rounded-xl px-3 py-2 text-xs text-slate-800 border outline-none ${
+                                      itemMismatch
+                                        ? 'bg-amber-50/50 border-amber-300 focus:border-amber-500'
+                                        : 'bg-white border-slate-200 focus:border-emerald-500'
+                                    }`}
+                                  />
+                                </div>
+                              </fieldset>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* MODE EDIT 1 BARIS LAPORAN YANG SUDAH ADA */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Vaksin</label>
+                        <select
+                          value={editingDailyReport.vaccine_id || 'v1'}
+                          disabled={Boolean(editingOnlineId)}
+                          onChange={(e) => {
+                            const sel = vaccines.find(v => v.id === e.target.value);
+                            setEditingDailyReport({
+                              ...editingDailyReport,
+                              vaccine_id: e.target.value,
+                              vaccine_name: getCanonicalApiikVaccineName(e.target.value, sel?.name),
+                              vaccine_remaining: sel?.stock || 0
+                            });
+                          }}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-70 disabled:bg-slate-100"
+                        >
+                          {APIIK_VACCINE_CATALOG.map(v => (
+                            <option key={v.apiikId} value={v.localId}>{v.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Jumlah Penerbitan e-ICV hari ini</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={editingDailyReport.icv_issued ?? 0}
+                            onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_issued: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Sisa e-ICV hari ini</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={editingDailyReport.icv_remaining ?? 18}
+                            onChange={(e) => setEditingDailyReport({ ...editingDailyReport, icv_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Jumlah Penggunaan Vaksin</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={editingDailyReport.vaccine_used ?? 0}
+                            onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_used: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            {editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')
+                              ? 'Sisa Vaksin Polio (Dosis)'
+                              : 'Sisa Vaksin hari ini'}
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={editingDailyReport.vaccine_remaining ?? 0}
+                            onChange={(e) => setEditingDailyReport({ ...editingDailyReport, vaccine_remaining: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                          />
+                          {editingDailyReport.vaccine_remaining !== undefined && (editingDailyReport.vaccine_id === 'v2' || (editingDailyReport.vaccine_name || '').toLowerCase().includes('polio')) && (
+                            <span className="text-[10px] text-indigo-600 font-semibold block mt-1">
+                              Logika Vial: {Math.floor(editingDailyReport.vaccine_remaining / 5)} vial utuh {editingDailyReport.vaccine_remaining % 5 > 0 ? `+ 1 vial terbuka (${editingDailyReport.vaccine_remaining % 5} ds)` : ''} (1 vial = 5 org)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Catatan / Keterangan {isQtyMismatch && <span className="text-amber-600">(Perbedaan Terbit vs Guna)</span>}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={isQtyMismatch ? 'Isi alasan perbedaan antara Terbit ICV dan Guna Vaksin...' : 'Pelayanan normal, kondisi rantai dingin, dll...'}
+                          value={editingDailyReport.notes || ''}
+                          onChange={(e) => setEditingDailyReport({ ...editingDailyReport, notes: e.target.value })}
+                          className={`w-full rounded-xl px-3 py-2 text-xs text-slate-800 border ${isQtyMismatch ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50 border-slate-200'}`}
+                        />
+                        {isQtyMismatch && (
+                          <p className="text-[10px] text-amber-700 font-medium mt-1">
+                            Di web APIIK, kolom keterangan muncul saat Terbit ICV berbeda dengan Guna Vaksin.
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {/* Toggle Integrasi 2-Arah ke Web APIIK BKK Bandung */}
+                  <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={syncReportToApiik}
+                      onChange={(e) => setSyncReportToApiik(e.target.checked)}
+                      className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="text-xs">
+                      <div className="font-bold text-emerald-900">
+                        Kirim & Sinkronkan Langsung ke Web APIIK BKK Bandung
+                      </div>
+                      <p className="text-[11px] text-emerald-700/90 mt-0.5 leading-snug">
+                        {editingOnlineId
+                          ? `Otomatis memperbarui data di apiik.bkkbandung.net (#${editingOnlineId}) lalu menarik ulang hasil sinkronnya.`
+                          : `Otomatis mengirim ${batchReportItems.length || 1} jenis vaksin sekaligus ke apiik.bkkbandung.net dalam 1 kali proses agar tampilan SIVAKSIN & Web APIIK selalu sama.`}
+                      </p>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Footer tombol aksi */}
+                <div className="flex items-center gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
                   <button
                     type="submit"
-                    disabled={isSavingDailyReport}
-                    className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                    disabled={isSavingDailyReport || (!isEditingExisting && batchReportItems.length === 0)}
+                    className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {isSavingDailyReport ? (
                       <>
@@ -3779,7 +4051,15 @@ export default function History() {
                     ) : (
                       <>
                         <Check size={16} />
-                        <span>{syncReportToApiik ? 'Simpan & Kirim ke APIIK' : 'Simpan Lokal Saja'}</span>
+                        <span>
+                          {syncReportToApiik
+                            ? isEditingExisting
+                              ? 'Simpan & Kirim ke APIIK'
+                              : `Simpan & Kirim ke APIIK (${batchReportItems.length} Vaksin)`
+                            : isEditingExisting
+                              ? 'Simpan Lokal Saja'
+                              : `Simpan Lokal (${batchReportItems.length} Vaksin)`}
+                        </span>
                       </>
                     )}
                   </button>
@@ -3788,6 +4068,7 @@ export default function History() {
                     disabled={isSavingDailyReport}
                     onClick={() => {
                       setIsDailyReportModalOpen(false);
+                      setIsVaccineDropdownOpen(false);
                       setDailyReportError(null);
                     }}
                     className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl cursor-pointer disabled:opacity-50"
