@@ -3,7 +3,7 @@ const sessions = new Map();
 const publicUser = ({ password, ...user }) => user;
 import { getDb, saveDb, saveUploadedFile } from './dbHandler.js';
 import { getTunnelStatus, startTunnel, stopTunnel } from './tunnelManager.js';
-import { syncFromApiik, getSyncStatus, startAutoSync, pushDailyReportToApiik, mapVaccineToApiik, extractOnlineId, normalizeReportNumbers } from './apiikService.js';
+import { syncFromApiik, getSyncStatus, startAutoSync, pushDailyReportToApiik, pushDailyReportsBatchToApiik, mapVaccineToApiik, extractOnlineId, normalizeReportNumbers } from './apiikService.js';
 import { syncBookingToSimrs, deleteBookingFromSimrs, testSimrsConnection, updateSimrsDoctor, DEFAULT_SIMRS_CONFIG } from './simrsService.js';
 import { extractIdentityDocument } from './identityOcrService.js';
 
@@ -425,8 +425,6 @@ export async function handleLocalApi(req, res, next) {
       const db = getDb();
       db.daily_usage_reports = db.daily_usage_reports || [];
 
-      const vacMeta = mapVaccineToApiik(body.vaccine_id, body.vaccine_name);
-      const nums = normalizeReportNumbers(body);
       const nowIso = new Date();
       const formatNowLocal = () => {
         const y = nowIso.getFullYear();
@@ -437,6 +435,218 @@ export async function handleLocalApi(req, res, next) {
         const ss = String(nowIso.getSeconds()).padStart(2, '0');
         return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
       };
+
+      const applyLocalStocksFromReports = (targetDb) => {
+        targetDb.daily_usage_reports.sort((a, b) => {
+          if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+          return (b.updated_at || '').localeCompare(a.updated_at || '');
+        });
+        const latestM = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v1');
+        const latestP = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v2');
+        const latestF = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v3');
+        if (latestM && targetDb.vaccines) {
+          const v1 = targetDb.vaccines.find(v => v.id === 'v1');
+          if (v1 && latestM.vaccine_remaining !== undefined) v1.stock = latestM.vaccine_remaining;
+        }
+        if (latestP && targetDb.vaccines) {
+          const v2 = targetDb.vaccines.find(v => v.id === 'v2');
+          if (v2 && latestP.vaccine_remaining !== undefined) v2.stock = latestP.vaccine_remaining;
+        }
+        if (latestF && targetDb.vaccines) {
+          const v3 = targetDb.vaccines.find(v => v.id === 'v3');
+          if (v3 && latestF.vaccine_remaining !== undefined) v3.stock = latestF.vaccine_remaining;
+        }
+        targetDb.app_settings = targetDb.app_settings || {};
+        if (targetDb.daily_usage_reports[0]?.icv_remaining !== undefined) {
+          targetDb.app_settings.eicv_stock = targetDb.daily_usage_reports[0].icv_remaining;
+        }
+      };
+
+      // Multi-vaccine batch submission (matching Web APIIK BKK multi-select create form)
+      if (Array.isArray(body.items)) {
+        if (body.items.length === 0) {
+          return sendJson(400, { success: false, validationError: true, error: 'Pilih minimal satu jenis vaksin.' });
+        }
+
+        const reportDate = String(body.date || formatNowLocal().slice(0, 10)).slice(0, 10);
+        const clinicName = body.clinic || 'RSUD AL-MULK';
+        const syncToApiik = body.sync_to_apiik !== false;
+
+        // Build normalized candidate reports (deduped by APIIK vaccine ID)
+        const candidateMap = new Map();
+        body.items.forEach((rawItem, idx) => {
+          const vacMeta = mapVaccineToApiik(rawItem.vaccine_id, rawItem.vaccine_name);
+          const nums = normalizeReportNumbers(rawItem);
+          const incomingOnlineId = extractOnlineId(rawItem);
+          const existingIndex = db.daily_usage_reports.findIndex(r =>
+            (rawItem.id && r.id === rawItem.id) ||
+            (incomingOnlineId && extractOnlineId(r) === incomingOnlineId) ||
+            (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+          );
+          const existingRow = existingIndex !== -1 ? db.daily_usage_reports[existingIndex] : null;
+          const resolvedOnlineId = incomingOnlineId || (existingRow ? extractOnlineId(existingRow) : null);
+
+          const candidate = {
+            ...(existingRow || {}),
+            id: resolvedOnlineId ? `rep_${resolvedOnlineId}` : (existingRow?.id || rawItem.id || `rep_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`),
+            ...(resolvedOnlineId ? { online_id: resolvedOnlineId } : {}),
+            date: reportDate,
+            updated_at: formatNowLocal(),
+            clinic: rawItem.clinic || clinicName || existingRow?.clinic || 'RSUD AL-MULK',
+            vaccine_id: vacMeta.localId,
+            vaccine_name: vacMeta.canonicalName,
+            icv_issued: nums.icv_issued,
+            vaccine_used: nums.vaccine_used,
+            icv_remaining: nums.icv_remaining,
+            vaccine_remaining: nums.vaccine_remaining,
+            notes: nums.notes,
+          };
+          candidateMap.set(vacMeta.apiikId, { candidate, vacMeta, resolvedOnlineId });
+        });
+
+        const entries = [...candidateMap.values()];
+        const candidates = entries.map(e => e.candidate);
+
+        if (syncToApiik) {
+          const pushRes = await pushDailyReportsBatchToApiik(candidates);
+          if (!pushRes.ok && pushRes.validationError) {
+            return sendJson(pushRes.status || 422, {
+              success: false,
+              apiikSynced: false,
+              validationError: true,
+              error: pushRes.error,
+              errors: pushRes.errors || {},
+            });
+          }
+
+          if (pushRes.ok) {
+            const freshDb = getDb();
+            freshDb.daily_usage_reports = freshDb.daily_usage_reports || [];
+            const savedReports = [];
+
+            for (const { candidate, vacMeta, resolvedOnlineId } of entries) {
+              let savedIdx = freshDb.daily_usage_reports.findIndex(r =>
+                (resolvedOnlineId && extractOnlineId(r) === String(resolvedOnlineId)) ||
+                (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+              );
+
+              const syncedFields = {
+                ...candidate,
+                apiik_synced: true,
+                apiik_synced_at: new Date().toISOString(),
+                apiik_sync_error: null,
+              };
+
+              if (savedIdx !== -1) {
+                const targetRow = freshDb.daily_usage_reports[savedIdx];
+                const authOnlineId = extractOnlineId(targetRow) || resolvedOnlineId;
+                if (authOnlineId && candidate.id !== `rep_${authOnlineId}`) {
+                  freshDb.daily_usage_reports = freshDb.daily_usage_reports.filter(r => r.id !== candidate.id);
+                  savedIdx = freshDb.daily_usage_reports.findIndex(r => extractOnlineId(r) === String(authOnlineId));
+                }
+                if (savedIdx !== -1) {
+                  const row = freshDb.daily_usage_reports[savedIdx];
+                  freshDb.daily_usage_reports[savedIdx] = {
+                    ...row,
+                    ...syncedFields,
+                    ...(authOnlineId ? { id: `rep_${authOnlineId}`, online_id: String(authOnlineId) } : {}),
+                    ...(row.raw_date ? { raw_date: row.raw_date } : {}),
+                    updated_at: row.updated_at && row.updated_at >= syncedFields.updated_at ? row.updated_at : syncedFields.updated_at,
+                  };
+                  savedReports.push(freshDb.daily_usage_reports[savedIdx]);
+                }
+              } else {
+                freshDb.daily_usage_reports.unshift(syncedFields);
+                savedReports.push(syncedFields);
+              }
+            }
+
+            applyLocalStocksFromReports(freshDb);
+            saveDb(freshDb);
+
+            const summaryParts = [];
+            if (pushRes.createdCount > 0) summaryParts.push(`${pushRes.createdCount} laporan baru dibuat`);
+            if (pushRes.updatedCount > 0) summaryParts.push(`${pushRes.updatedCount} laporan diperbarui`);
+            const apiikMessage = `${summaryParts.join(' & ') || `${entries.length} laporan diproses`} dan tersinkronisasi 2 arah ke Web APIIK BKK Bandung!`;
+
+            return sendJson(pushRes.createdCount > 0 ? 201 : 200, {
+              success: true,
+              report: savedReports[0],
+              reports: savedReports,
+              apiikSynced: true,
+              apiikAction: pushRes.action === 'updated' ? 'updated' : 'created',
+              apiikMessage,
+              dailyReports: freshDb.daily_usage_reports,
+              vaccines: freshDb.vaccines,
+              eicvStock: freshDb.app_settings?.eicv_stock,
+            });
+          }
+
+          // Network/server outage fallback: save all items locally so user data is preserved
+          const savedFallbacks = [];
+          for (const { candidate, vacMeta } of entries) {
+            const localFallback = {
+              ...candidate,
+              apiik_synced: false,
+              apiik_sync_error: pushRes.error || 'Gagal terhubung ke portal APIIK BKK Bandung.',
+            };
+            const idx = db.daily_usage_reports.findIndex(r =>
+              r.id === candidate.id ||
+              (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+            );
+            if (idx !== -1) db.daily_usage_reports[idx] = localFallback;
+            else db.daily_usage_reports.unshift(localFallback);
+            savedFallbacks.push(localFallback);
+          }
+          applyLocalStocksFromReports(db);
+          saveDb(db);
+
+          return sendJson(200, {
+            success: true,
+            report: savedFallbacks[0],
+            reports: savedFallbacks,
+            apiikSynced: false,
+            apiikError: pushRes.error || 'Gagal terhubung ke portal APIIK BKK Bandung.',
+            apiikMessage: `${savedFallbacks.length} laporan tersimpan di SIVAKSIN lokal, namun gagal kirim ke APIIK BKK (${pushRes.error || 'cek koneksi'}). Klik "Kirim APIIK" pada baris tabel untuk mencoba lagi.`,
+            dailyReports: db.daily_usage_reports,
+            vaccines: db.vaccines,
+            eicvStock: db.app_settings?.eicv_stock,
+          });
+        }
+
+        // Local-only batch save
+        const savedLocalOnly = [];
+        for (const { candidate, vacMeta } of entries) {
+          const localOnlyReport = {
+            ...candidate,
+            apiik_synced: false,
+            apiik_sync_error: null,
+          };
+          const idx = db.daily_usage_reports.findIndex(r =>
+            r.id === candidate.id ||
+            (r.date === reportDate && mapVaccineToApiik(r.vaccine_id, r.vaccine_name).apiikId === vacMeta.apiikId)
+          );
+          if (idx !== -1) db.daily_usage_reports[idx] = localOnlyReport;
+          else db.daily_usage_reports.unshift(localOnlyReport);
+          savedLocalOnly.push(localOnlyReport);
+        }
+        applyLocalStocksFromReports(db);
+        saveDb(db);
+
+        return sendJson(201, {
+          success: true,
+          report: savedLocalOnly[0],
+          reports: savedLocalOnly,
+          apiikSynced: false,
+          apiikMessage: `${savedLocalOnly.length} laporan disimpan secara lokal di SIVAKSIN (belum dikirim ke APIIK BKK).`,
+          dailyReports: db.daily_usage_reports,
+          vaccines: db.vaccines,
+          eicvStock: db.app_settings?.eicv_stock,
+        });
+      }
+
+      const vacMeta = mapVaccineToApiik(body.vaccine_id, body.vaccine_name);
+      const nums = normalizeReportNumbers(body);
       const reportDate = String(body.date || formatNowLocal().slice(0, 10)).slice(0, 10);
 
       // Find existing row by id, online_id, or (same date + same APIIK vaccine)
@@ -466,32 +676,6 @@ export async function handleLocalApi(req, res, next) {
       };
 
       const syncToApiik = body.sync_to_apiik !== false;
-
-      const applyLocalStocksFromReports = (targetDb) => {
-        targetDb.daily_usage_reports.sort((a, b) => {
-          if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
-          return (b.updated_at || '').localeCompare(a.updated_at || '');
-        });
-        const latestM = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v1');
-        const latestP = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v2');
-        const latestF = targetDb.daily_usage_reports.find(r => r.vaccine_id === 'v3');
-        if (latestM && targetDb.vaccines) {
-          const v1 = targetDb.vaccines.find(v => v.id === 'v1');
-          if (v1 && latestM.vaccine_remaining !== undefined) v1.stock = latestM.vaccine_remaining;
-        }
-        if (latestP && targetDb.vaccines) {
-          const v2 = targetDb.vaccines.find(v => v.id === 'v2');
-          if (v2 && latestP.vaccine_remaining !== undefined) v2.stock = latestP.vaccine_remaining;
-        }
-        if (latestF && targetDb.vaccines) {
-          const v3 = targetDb.vaccines.find(v => v.id === 'v3');
-          if (v3 && latestF.vaccine_remaining !== undefined) v3.stock = latestF.vaccine_remaining;
-        }
-        targetDb.app_settings = targetDb.app_settings || {};
-        if (targetDb.daily_usage_reports[0]?.icv_remaining !== undefined) {
-          targetDb.app_settings.eicv_stock = targetDb.daily_usage_reports[0].icv_remaining;
-        }
-      };
 
       if (syncToApiik) {
         const pushRes = await pushDailyReportToApiik(candidateReport);
