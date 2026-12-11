@@ -251,12 +251,12 @@ export default function SupabaseConfigModal({
                 <div>
                   <span className="text-slate-500 font-medium block text-[10px]">Akses Wi-Fi Lokal (HP di Wi-Fi yang sama):</span>
                   <code className="text-blue-600 font-mono text-[11px] font-bold">
-                    http://192.168.100.23:3003
+                    http://192.168.100.23:4001
                   </code>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleCopyLink('http://192.168.100.23:3003')}
+                  onClick={() => handleCopyLink('http://192.168.100.23:4001')}
                   className="p-1 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded cursor-pointer"
                   title="Salin"
                 >

@@ -1,4 +1,4 @@
-' Auto-Start SIVAKSIN Server (Port 3003) & Auto-Sync 2-Arah GitHub (Background / Tanpa Popup)
+' Auto-Start SIVAKSIN Server (Port 4001) & Auto-Sync 2-Arah GitHub (Background / Tanpa Popup)
 Option Explicit
 
 Dim WshShell, fso, projectDir, nodeExe, isRunning, i
@@ -14,17 +14,17 @@ Else
     nodeExe = """" & nodeExe & """"
 End If
 
-Function CheckPort3003()
+Function CheckPort4001()
     On Error Resume Next
     Dim req
     Set req = CreateObject("MSXML2.ServerXMLHTTP.6.0")
-    req.open "GET", "http://127.0.0.1:3003/api/status", False
+    req.open "GET", "http://127.0.0.1:4001/api/status", False
     req.setTimeouts 800, 800, 800, 800
     req.send
     If Err.Number = 0 And (req.status >= 200 And req.status < 500) Then
-        CheckPort3003 = True
+        CheckPort4001 = True
     Else
-        CheckPort3003 = False
+        CheckPort4001 = False
     End If
     On Error GoTo 0
 End Function
@@ -34,12 +34,12 @@ WshShell.CurrentDirectory = projectDir
 ' 1. Jalankan Auto-Sync GitHub 2-Arah Watcher di background (otomatis menolak duplikat via lock)
 WshShell.Run nodeExe & " scripts\sync-github.js --watch", 0, False
 
-' 2. Pastikan server lokal SIVAKSIN Port 3003 aktif di background
-isRunning = CheckPort3003()
+' 2. Pastikan server lokal SIVAKSIN Port 4001 aktif di background
+isRunning = CheckPort4001()
 If Not isRunning Then
     WshShell.Run nodeExe & " server.js", 0, False
     For i = 1 To 20
         WScript.Sleep 500
-        If CheckPort3003() Then Exit For
+        If CheckPort4001() Then Exit For
     Next
 End If

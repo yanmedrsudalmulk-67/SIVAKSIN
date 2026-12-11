@@ -11,7 +11,7 @@ echo  Layanan latar belakang ini berjalan otomatis setiap 15 detik:
 echo  [1] AUTO-PUSH : Setiap perubahan lokal langsung di-commit ^& push
 echo                  ke GitHub (data pasien/KTP/.env tetap dilindungi)
 echo  [2] AUTO-PULL : Setiap perubahan dari Google AI Studio di GitHub
-echo                  otomatis ditarik, di-build, ^& me-restart port 3003
+echo                  otomatis ditarik, di-build, ^& me-restart port 4001
 echo ====================================================================
 echo.
 
