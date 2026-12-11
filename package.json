@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3003 --host=0.0.0.0",
+    "dev": "vite --port=4001 --host=0.0.0.0",
     "start": "node server.js",
     "build": "vite build",
-    "preview": "vite preview --port=3003 --host=0.0.0.0",
+    "preview": "vite preview --port=4001 --host=0.0.0.0",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

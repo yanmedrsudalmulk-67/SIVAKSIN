@@ -30,7 +30,7 @@ export function getTunnelStatus() {
   };
 }
 
-export function startTunnel(port = 3003) {
+export function startTunnel(port = 4001) {
   return new Promise((resolve) => {
     if (tunnelProcess && currentTunnelUrl) {
       return resolve({ success: true, url: currentTunnelUrl });

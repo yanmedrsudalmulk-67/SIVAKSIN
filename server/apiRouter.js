@@ -91,10 +91,11 @@ export async function handleLocalApi(req, res, next) {
   }
   // 1. Health check & Status
   if (pathname === '/api/status' || pathname === '/api/health') {
+    const activePort = Number(process.env.PORT) || 4001;
     return sendJson(200, {
       status: 'online',
       storage: 'local_computer',
-      port: 3003,
+      port: activePort,
       app: 'SIVAKSIN - RSUD AL-MULK',
       timestamp: new Date().toISOString()
     });
@@ -106,7 +107,8 @@ export async function handleLocalApi(req, res, next) {
   }
 
   if (pathname === '/api/tunnel/start' && req.method === 'POST') {
-    startTunnel(3003).then((result) => {
+    const activePort = Number(process.env.PORT) || 4001;
+    startTunnel(activePort).then((result) => {
       return sendJson(result.success ? 200 : 500, result);
     });
     return;

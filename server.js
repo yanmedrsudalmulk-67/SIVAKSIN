@@ -23,7 +23,7 @@ function getLocalIp() {
 }
 
 const app = express();
-const PORT = process.env.PORT || 3003;
+const PORT = process.env.PORT || 4001;
 
 // Middleware API Lokal
 app.use((req, res, next) => {

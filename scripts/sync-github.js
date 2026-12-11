@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const LOG_FILE = path.join(DATA_DIR, 'autosync.log');
 const LOCK_FILE = path.join(DATA_DIR, 'autosync.lock');
-const SERVER_PORT = 3003;
+const SERVER_PORT = 4001;
 const QUIET_PUSH_WINDOW_MS = 10000;
 const WATCH_INTERVAL_MS = 15000;
 
@@ -312,7 +312,7 @@ function protectAfterMerge(snapshots, beforePkgRaw) {
     }
   }
 
-  // 2. Pastikan vite.config.ts tetap memiliki middleware /api lokal dan port 3003
+  // 2. Pastikan vite.config.ts tetap memiliki middleware /api lokal dan port 4001
   const viteCfgPath = path.join(ROOT, 'vite.config.ts');
   const viteSnap = snapshots.get('vite.config.ts');
   if (viteSnap) {
@@ -337,7 +337,7 @@ function protectAfterMerge(snapshots, beforePkgRaw) {
     modifiedByGuard = true;
   }
 
-  // 4. Gabungkan package.json dengan aman (pertahankan script start/dev port 3003 & deps server)
+  // 4. Gabungkan package.json dengan aman (pertahankan script start/dev port 4001 & deps server)
   const pkgPath = path.join(ROOT, 'package.json');
   const incomingPkgRaw = fs.existsSync(pkgPath) ? fs.readFileSync(pkgPath, 'utf8') : beforePkgRaw;
   const pkgResult = mergePackageJsonSafely(beforePkgRaw, incomingPkgRaw);
