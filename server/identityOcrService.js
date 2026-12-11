@@ -11,18 +11,12 @@ const ALLOWED_MIME_TYPES = new Set([
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB decoded limit
 
 function createGeminiClient() {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const rawKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+  const apiKey = rawKey.trim().replace(/^["']|["']$/g, '');
   if (!apiKey) {
     return null;
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  return new GoogleGenAI({ apiKey });
 }
 
 /**
@@ -152,12 +146,13 @@ export async function extractIdentityDocument({ docType, fileData }) {
     ],
   };
 
-  // Urutan model: utamakan gemini-3.1-flash-lite (ThinkingLevel.MINIMAL, latensi sangat cepat)
-  // dengan fallback otomatis ke gemini-4-hydrogen (ThinkingLevel.LOW) bila terjadi gangguan/kurang lengkap.
+  // Urutan model: utamakan gemini-3.5-flash-lite (latensi ~2 detik & stabil),
+  // dengan fallback ke gemini-3.8-flash, gemini-3.1-flash-lite, dan gemini-4-hydrogen.
   const modelPlan = [
+    { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+    { model: 'gemini-3.8-flash', thinkingLevel: ThinkingLevel.MINIMAL },
     { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
     { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.LOW },
   ];
 
   let lastError = null;
@@ -173,6 +168,7 @@ export async function extractIdentityDocument({ docType, fileData }) {
           thinkingConfig: { thinkingLevel },
           responseMimeType: 'application/json',
           responseSchema,
+          abortSignal: AbortSignal.timeout(15000),
         },
       });
 
@@ -232,8 +228,12 @@ export async function extractIdentityDocument({ docType, fileData }) {
       lastError = err;
       const statusCode = Number(err?.status || err?.code) || 0;
       const rawMsg = typeof err?.message === 'string' ? err.message : '';
+      console.warn(`[OCR] Model ${model} gagal (${statusCode || err?.name || 'ERR'}): ${rawMsg.slice(0, 200)}`);
       const isAuthErr =
-        statusCode === 403 || rawMsg.includes('PERMISSION_DENIED') || rawMsg.includes('API_KEY_INVALID');
+        statusCode === 403 ||
+        rawMsg.includes('PERMISSION_DENIED') ||
+        rawMsg.includes('API_KEY_INVALID') ||
+        rawMsg.includes('API key not valid');
       if (isAuthErr) {
         break;
       }
@@ -246,7 +246,10 @@ export async function extractIdentityDocument({ docType, fileData }) {
   const statusCode = Number(lastError?.status || lastError?.code) || 0;
   const rawMsg = typeof lastError?.message === 'string' ? lastError.message : '';
   const isPermissionError =
-    statusCode === 403 || rawMsg.includes('PERMISSION_DENIED') || rawMsg.includes('API_KEY_INVALID');
+    statusCode === 403 ||
+    rawMsg.includes('PERMISSION_DENIED') ||
+    rawMsg.includes('API_KEY_INVALID') ||
+    rawMsg.includes('API key not valid');
   const isRateLimit = statusCode === 429 || rawMsg.includes('RESOURCE_EXHAUSTED');
 
   if (isRateLimit) {

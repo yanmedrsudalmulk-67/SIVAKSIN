@@ -92,10 +92,12 @@ export async function handleLocalApi(req, res, next) {
   // 1. Health check & Status
   if (pathname === '/api/status' || pathname === '/api/health') {
     const activePort = Number(process.env.PORT) || 4001;
+    const hasGeminiKey = Boolean((process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim());
     return sendJson(200, {
       status: 'online',
       storage: 'local_computer',
       port: activePort,
+      ocrConfigured: hasGeminiKey,
       app: 'SIVAKSIN - RSUD AL-MULK',
       timestamp: new Date().toISOString()
     });
