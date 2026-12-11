@@ -150,7 +150,7 @@ export async function extractIdentityDocument({ docType, fileData }) {
   // dengan fallback ke gemini-3.8-flash, gemini-3.1-flash-lite, dan gemini-4-hydrogen.
   const modelPlan = [
     { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
-    { model: 'gemini-3.8-flash', thinkingLevel: ThinkingLevel.MINIMAL },
+    { model: 'gemini-3.8-flash', thinkingLevel: ThinkingLevel.LOW },
     { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
     { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
   ];
