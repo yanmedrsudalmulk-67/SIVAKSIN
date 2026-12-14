@@ -139,6 +139,37 @@ function formatDate(dateInput) {
 }
 
 /**
+ * Ambil kode referensi wilayah default yang valid dari database SIMRS Khanza
+ * agar INSERT ke tabel `pasien` tidak melanggar foreign key (`kd_kel`, `kd_kec`, `kd_kab`, `kd_prop`).
+ * Prioritas: baris bernama '-' -> fallback baris pertama dengan ID terkecil di tabel referensi.
+ */
+async function resolveRegionDefault(conn, table, idCol, nameCol) {
+  const [dashRows] = await conn.query(
+    `SELECT ${idCol} AS id, ${nameCol} AS name FROM ${table} WHERE ${nameCol} = '-' ORDER BY ${idCol} ASC LIMIT 1`
+  );
+  if (dashRows.length > 0) {
+    return { id: dashRows[0].id, name: dashRows[0].name || '-' };
+  }
+  const [firstRows] = await conn.query(
+    `SELECT ${idCol} AS id, ${nameCol} AS name FROM ${table} ORDER BY ${idCol} ASC LIMIT 1`
+  );
+  if (firstRows.length > 0) {
+    return { id: firstRows[0].id, name: firstRows[0].name || '-' };
+  }
+  throw new Error(`Tabel referensi wilayah '${table}' di SIMRS kosong.`);
+}
+
+export async function resolveDefaultRegionCodes(conn) {
+  const [kel, kec, kab, prop] = await Promise.all([
+    resolveRegionDefault(conn, 'kelurahan', 'kd_kel', 'nm_kel'),
+    resolveRegionDefault(conn, 'kecamatan', 'kd_kec', 'nm_kec'),
+    resolveRegionDefault(conn, 'kabupaten', 'kd_kab', 'nm_kab'),
+    resolveRegionDefault(conn, 'propinsi', 'kd_prop', 'nm_prop'),
+  ]);
+  return { kel, kec, kab, prop };
+}
+
+/**
  * Daftarkan atau Sinkronkan Booking SIVAKSIN ke SIMRS Khanza (reg_periksa & booking_registrasi)
  */
 export async function syncBookingToSimrs(booking, options = {}) {
@@ -198,52 +229,76 @@ export async function syncBookingToSimrs(booking, options = {}) {
     }
   }
 
-  // 2. Jika pasien baru (belum ada no_rkm_medis), generate nomor RM baru dan insert ke tabel pasien
+  // 2. Jika pasien baru (belum ada no_rkm_medis), generate nomor RM baru dan insert ke tabel pasien dalam 1 transaksi
   if (!no_rkm_medis) {
     stts_daftar = 'Baru';
 
-    // Ambil nomor RM urut dari set_no_rkm_medis
-    const [setRmRows] = await p.query('SELECT no_rkm_medis FROM set_no_rkm_medis LIMIT 1');
-    let nextNum = 172500;
-    if (setRmRows.length > 0 && setRmRows[0].no_rkm_medis) {
-      nextNum = Number(setRmRows[0].no_rkm_medis) + 1;
+    const conn = await p.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      // Ambil & kunci nomor RM urut dari set_no_rkm_medis agar aman dari bentrok/lompat
+      const [setRmRows] = await conn.query('SELECT no_rkm_medis FROM set_no_rkm_medis LIMIT 1 FOR UPDATE');
+      let nextNum = 172500;
+      if (setRmRows.length > 0 && setRmRows[0].no_rkm_medis) {
+        nextNum = Number(setRmRows[0].no_rkm_medis) + 1;
+      }
+
+      no_rkm_medis = String(nextNum).padStart(6, '0');
+
+      // Ambil kode wilayah default yang benar-benar ada di tabel referensi SIMRS (menghindari error FK kd_kel/kd_kec/kd_kab/kd_prop)
+      const regionDefaults = await resolveDefaultRegionCodes(conn);
+
+      // Update counter RM di SIMRS
+      await conn.query('UPDATE set_no_rkm_medis SET no_rkm_medis = ?', [no_rkm_medis]);
+
+      // Insert pasien baru
+      const insertPasienSql = `
+        INSERT INTO pasien (
+          no_rkm_medis, nm_pasien, no_ktp, jk, tmp_lahir, tgl_lahir, nm_ibu, alamat, gol_darah,
+          pekerjaan, stts_nikah, agama, tgl_daftar, no_tlp, umur, pnd, keluarga, namakeluarga,
+          kd_pj, no_peserta, kd_kel, kd_kec, kd_kab, pekerjaanpj, alamatpj, kelurahanpj,
+          kecamatanpj, kabupatenpj, perusahaan_pasien, suku_bangsa, bahasa_pasien, cacat_fisik,
+          email, nip, kd_prop, propinsipj
+        ) VALUES (
+          ?, ?, ?, ?, '-', ?, '-', ?, '-',
+          '-', 'BELUM MENIKAH', 'ISLAM', CURDATE(), ?, ?, '-', 'DIRI SENDIRI', ?,
+          ?, '-', ?, ?, ?, '-', ?, ?,
+          ?, ?, '-', 4, 3, 5,
+          '-', 'D00237', ?, ?
+        )
+      `;
+
+      await conn.query(insertPasienSql, [
+        no_rkm_medis,
+        patientName,
+        nik || '-',
+        jk,
+        dob,
+        address,
+        phone,
+        umurStr,
+        patientName,
+        DEFAULT_SIMRS_CONFIG.kd_pj,
+        regionDefaults.kel.id,
+        regionDefaults.kec.id,
+        regionDefaults.kab.id,
+        address,
+        regionDefaults.kel.name,
+        regionDefaults.kec.name,
+        regionDefaults.kab.name,
+        regionDefaults.prop.id,
+        regionDefaults.prop.name
+      ]);
+
+      await conn.commit();
+    } catch (txErr) {
+      await conn.rollback();
+      no_rkm_medis = null;
+      throw txErr;
+    } finally {
+      conn.release();
     }
-
-    no_rkm_medis = String(nextNum).padStart(6, '0');
-
-    // Update counter RM di SIMRS
-    await p.query('UPDATE set_no_rkm_medis SET no_rkm_medis = ?', [no_rkm_medis]);
-
-    // Insert pasien baru
-    const insertPasienSql = `
-      INSERT INTO pasien (
-        no_rkm_medis, nm_pasien, no_ktp, jk, tmp_lahir, tgl_lahir, nm_ibu, alamat, gol_darah,
-        pekerjaan, stts_nikah, agama, tgl_daftar, no_tlp, umur, pnd, keluarga, namakeluarga,
-        kd_pj, no_peserta, kd_kel, kd_kec, kd_kab, pekerjaanpj, alamatpj, kelurahanpj,
-        kecamatanpj, kabupatenpj, perusahaan_pasien, suku_bangsa, bahasa_pasien, cacat_fisik,
-        email, nip, kd_prop, propinsipj
-      ) VALUES (
-        ?, ?, ?, ?, '-', ?, '-', ?, '-',
-        '-', 'BELUM MENIKAH', 'ISLAM', CURDATE(), ?, ?, '-', 'DIRI SENDIRI', ?,
-        ?, '-', 0, 0, 0, '-', ?, '-',
-        '-', '-', '-', 4, 3, 5,
-        '-', 'D00237', 0, '-'
-      )
-    `;
-
-    await p.query(insertPasienSql, [
-      no_rkm_medis,
-      patientName,
-      nik || '-',
-      jk,
-      dob,
-      address,
-      phone,
-      umurStr,
-      patientName,
-      DEFAULT_SIMRS_CONFIG.kd_pj,
-      address
-    ]);
   }
 
   // 3. Cek apakah sudah pernah diperiksa di poli ini (status_poli)
