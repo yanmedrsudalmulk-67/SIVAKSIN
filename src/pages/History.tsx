@@ -12,6 +12,23 @@ import {
 } from '../components/TravelStickerIcons';
 import { motion, AnimatePresence } from 'motion/react';
 import type { DailyUsageReport, StockMutation } from '../services/appDataSupabaseService';
+import CountrySelect from '../components/CountrySelect';
+
+const PURPOSE_OPTIONS = [
+  { value: 'Kesehatan Pribadi / Vaksinasi Rutin', label: 'Kesehatan Pribadi / Vaksinasi Rutin (Non-Perjalanan)' },
+  { value: 'Umroh', label: 'Ibadah Umroh' },
+  { value: 'Haji', label: 'Ibadah Haji' },
+  { value: 'Kerja', label: 'Bekerja / Pekerja Migran' },
+  { value: 'Pendidikan', label: 'Pendidikan / Pelajar' },
+  { value: 'Wisata', label: 'Wisata / Liburan Internasional' },
+  { value: 'Dinas', label: 'Perjalanan Dinas / Bisnis' },
+];
+
+const TIME_SLOT_OPTIONS = [
+  '08:00 WIB', '08:30 WIB', '09:00 WIB', '09:30 WIB',
+  '10:00 WIB', '10:30 WIB', '11:00 WIB', '11:30 WIB',
+  '12:30 WIB', '13:00 WIB', '13:30 WIB', '14:00 WIB',
+];
 
 // Daftar Dokter Pemeriksa di Poli MCU Vaksinasi Internasional
 export const AVAILABLE_DOCTORS = [
@@ -152,13 +169,23 @@ export default function History() {
     name: '',
     nik: '',
     passport: '',
+    npwp: '',
+    pob: '',
     dob: '',
     gender: 'Laki-laki',
     nationality: 'INDONESIA',
+    occupation: '',
     phone: '',
-    purpose: '',
+    email: '',
     address: '',
+    purpose: 'Umroh',
+    departureDate: '',
+    targetCountry: '',
+    travelName: '',
+    travelAddress: '',
+    vaccineIds: [] as string[],
     date: '',
+    time: '',
     doctor_code: 'D00057',
     doctor_name: 'dr. M. Arifin Ramadhani',
     vaccinator_name: 'Adi Tresa Purnama, A.M.Kep',
@@ -274,11 +301,23 @@ export default function History() {
     if (!deleteConfirmBooking) return;
     setIsDeletingBooking(true);
     try {
-      await deleteBooking(deleteConfirmBooking.id);
+      const res = await deleteBooking(deleteConfirmBooking.id);
+      if (!res?.success) {
+        showToast(`❌ Gagal menghapus peserta: ${res?.error || 'Terjadi kesalahan'}`);
+        return;
+      }
       if (selectedBookingDetail?.id === deleteConfirmBooking.id) {
         setSelectedBookingDetail(null);
       }
-      showToast('Data peserta berhasil dihapus & antrean di SIMRS dibersihkan.');
+      if (res.hasSimrsLink) {
+        showToast(
+          res.simrsDeleted
+            ? '✅ Data peserta berhasil dihapus di SIVAKSIN & SIMRS Khanza.'
+            : `⚠️ Peserta dihapus di SIVAKSIN, namun gagal menghapus di SIMRS: ${res.simrsResult?.error || 'cek koneksi SIMRS'}.`
+        );
+      } else {
+        showToast('✅ Data peserta berhasil dihapus.');
+      }
       setDeleteConfirmBooking(null);
     } catch (err: any) {
       showToast(`❌ Gagal menghapus peserta: ${err.message}`);
@@ -390,17 +429,46 @@ export default function History() {
         }
       }
 
+      let formattedDepartureDate = p.departureDate || p.tanggalKeberangkatan || '';
+      if (formattedDepartureDate && !/^\d{4}-\d{2}-\d{2}$/.test(formattedDepartureDate)) {
+        const pd = parseBookingDate(formattedDepartureDate);
+        if (pd) {
+          const y = pd.getFullYear();
+          const m = String(pd.getMonth() + 1).padStart(2, '0');
+          const d = String(pd.getDate()).padStart(2, '0');
+          formattedDepartureDate = `${y}-${m}-${d}`;
+        }
+      }
+
+      const rawVaccineIds: string[] = Array.isArray(selectedBookingDetail.vaccineIds) && selectedBookingDetail.vaccineIds.length > 0
+        ? selectedBookingDetail.vaccineIds
+        : Array.isArray(p.selectedVaccines) && p.selectedVaccines.length > 0
+          ? p.selectedVaccines
+          : selectedBookingDetail.vaccineId
+            ? [selectedBookingDetail.vaccineId]
+            : [];
+
       setEditDetailForm({
         name: p.name || p.fullName || '',
         nik: p.nik || '',
         passport: p.passport || p.passportNumber || p.no_passport || '',
+        npwp: p.npwp || '',
+        pob: p.pob || p.tempatLahir || p.birthPlace || '',
         dob: formattedDob,
         gender: isFemale ? 'Perempuan' : 'Laki-laki',
-        nationality: p.nationality || 'INDONESIA',
+        nationality: p.nationality || p.kebangsaan || 'INDONESIA',
+        occupation: p.occupation || p.pekerjaan || '',
         phone: p.handphone || p.phone || p.whatsapp || '',
-        purpose: p.purpose || 'Kesehatan Pribadi / Vaksinasi Rutin',
+        email: p.email || '',
         address: p.address || p.alamat || '',
+        purpose: p.purpose || 'Kesehatan Pribadi / Vaksinasi Rutin',
+        departureDate: formattedDepartureDate,
+        targetCountry: p.targetCountry || p.negaraTujuan || '',
+        travelName: p.travelName || p.namaTravel || '',
+        travelAddress: p.travelAddress || p.alamatTravel || '',
+        vaccineIds: rawVaccineIds,
         date: formattedDate,
+        time: selectedBookingDetail.time || p.selectedTime || '',
         doctor_code: doc.kd_dokter,
         doctor_name: doc.nm_dokter,
         vaccinator_name: vacc.nama,
@@ -420,8 +488,38 @@ export default function History() {
       const vacc = AVAILABLE_VACCINATORS.find(v => v.nama === editDetailForm.vaccinator_name) || AVAILABLE_VACCINATORS[0];
       const adm = AVAILABLE_ADMIN_OFFICERS.find(a => a.nama === editDetailForm.admin_officer_name) || AVAILABLE_ADMIN_OFFICERS[0];
 
+      const chosenVaccineIds = Array.isArray(editDetailForm.vaccineIds) && editDetailForm.vaccineIds.length > 0
+        ? editDetailForm.vaccineIds
+        : (selectedBookingDetail.vaccineIds || (selectedBookingDetail.vaccineId ? [selectedBookingDetail.vaccineId] : []));
+      const chosenVaccines = vaccines.filter(v => chosenVaccineIds.includes(v.id));
+      const chosenVaccineNames = chosenVaccines.length > 0
+        ? chosenVaccines.map(v => v.name).join(', ')
+        : (selectedBookingDetail.patient?.selectedVaccineNames || selectedBookingDetail.patient?.selectedVaccine || '');
+
+      // Hitung ulang total harga (termasuk promo bundling Meningitis + Polio Rp525.000)
+      let totalPrice = selectedBookingDetail.patient?.totalPrice || 0;
+      if (chosenVaccines.length > 0) {
+        const lowerNames = chosenVaccines.map(v => v.name.toLowerCase());
+        const hasMen = lowerNames.some(n => n.includes('mening')) || chosenVaccineIds.includes('v1');
+        const hasPol = lowerNames.some(n => n.includes('polio')) || chosenVaccineIds.includes('v2');
+        const subtotal = chosenVaccines.reduce((sum, v) => sum + (v.price || 0), 0);
+        if (hasMen && hasPol) {
+          const menItem = chosenVaccines.find(v => v.name.toLowerCase().includes('mening') || v.id === 'v1');
+          const polItem = chosenVaccines.find(v => v.name.toLowerCase().includes('polio') || v.id === 'v2');
+          const normalMenPol = (menItem?.price || 320000) + (polItem?.price || 310000);
+          totalPrice = Math.max(0, subtotal - Math.max(0, normalMenPol - 525000));
+        } else {
+          totalPrice = subtotal;
+        }
+      }
+
+      const finalDate = editDetailForm.date || selectedBookingDetail.date;
+      const finalTime = editDetailForm.time || selectedBookingDetail.time || '09:00 WIB';
+
       const updates: any = {
-        date: editDetailForm.date || selectedBookingDetail.date,
+        date: finalDate,
+        time: finalTime,
+        ...(chosenVaccineIds.length > 0 ? { vaccineId: chosenVaccineIds[0], vaccineIds: chosenVaccineIds } : {}),
         doctor_code: doc.kd_dokter,
         doctor_name: doc.nm_dokter,
         vaccinator_name: vacc.nama,
@@ -436,15 +534,42 @@ export default function History() {
           passport: editDetailForm.passport,
           passportNumber: editDetailForm.passport,
           no_passport: editDetailForm.passport,
+          npwp: editDetailForm.npwp,
+          pob: editDetailForm.pob,
+          tempatLahir: editDetailForm.pob,
+          birthPlace: editDetailForm.pob,
           dob: editDetailForm.dob,
           birthDate: editDetailForm.dob,
           gender: editDetailForm.gender,
           nationality: editDetailForm.nationality,
+          kebangsaan: editDetailForm.nationality,
+          occupation: editDetailForm.occupation,
+          pekerjaan: editDetailForm.occupation,
           handphone: editDetailForm.phone,
           phone: editDetailForm.phone,
+          whatsapp: editDetailForm.phone,
+          email: editDetailForm.email,
           purpose: editDetailForm.purpose,
+          departureDate: editDetailForm.departureDate,
+          tanggalKeberangkatan: editDetailForm.departureDate,
+          targetCountry: editDetailForm.targetCountry,
+          negaraTujuan: editDetailForm.targetCountry,
+          travelName: editDetailForm.travelName,
+          namaTravel: editDetailForm.travelName,
+          travelAddress: editDetailForm.travelAddress,
+          alamatTravel: editDetailForm.travelAddress,
           address: editDetailForm.address,
           alamat: editDetailForm.address,
+          selectedDate: finalDate,
+          selectedTime: finalTime,
+          ...(chosenVaccineIds.length > 0
+            ? {
+                selectedVaccines: chosenVaccineIds,
+                selectedVaccineNames: chosenVaccineNames,
+                selectedVaccine: chosenVaccineNames,
+                totalPrice,
+              }
+            : {}),
           doctor_code: doc.kd_dokter,
           doctor_name: doc.nm_dokter
         }
@@ -2213,16 +2338,18 @@ export default function History() {
                                   </button>
                                 )}
 
-                                {/* Tombol Hapus Peserta (Icon Saja Tanpa Card) */}
-                                {role === 'admin' && (
-                                  <button
-                                    onClick={(e) => handleDelete(booking, e)}
-                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center justify-center"
-                                    title="Hapus Peserta"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                )}
+                                {/* Tombol Hapus Peserta (Icon Saja - Terintegrasi Hapus SIMRS) */}
+                                <button
+                                  onClick={(e) => handleDelete(booking, e)}
+                                  className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center justify-center"
+                                  title={
+                                    booking.simrs_synced || booking.simrs_no_rawat || booking.simrs_no_rkm_medis
+                                      ? 'Hapus Peserta (Sekaligus Hapus Antrean di SIMRS)'
+                                      : 'Hapus Peserta'
+                                  }
+                                >
+                                  <Trash2 size={15} />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -4200,7 +4327,7 @@ export default function History() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto max-h-[92vh] overflow-y-auto"
+              className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-auto max-h-[92vh] overflow-y-auto"
             >
               <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                 <div>
@@ -4252,112 +4379,286 @@ export default function History() {
                 <div className="space-y-4 text-xs">
                   <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl text-[11px] text-amber-900 flex items-center gap-2">
                     <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                    <span>Silakan ubah identitas peserta, dokter pemeriksa, perawat vaksinator, atau petugas administrasi lalu klik <strong>Simpan Perubahan</strong>.</span>
+                    <span>Seluruh data pendaftaran (identitas, email, tanggal berangkat, negara tujuan, travel, vaksin, jadwal, dan petugas) dapat diperbarui lalu klik <strong>Simpan Perubahan</strong>.</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Lengkap Sesuai Identitas</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.name}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, name: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                        required
-                      />
+                  {/* Bagian 1: Identitas Pasien */}
+                  <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-3">
+                    <h4 className="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                      <User size={15} className="text-blue-600" />
+                      <span>Identitas Pasien</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Lengkap Sesuai Identitas</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.name}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, name: e.target.value })}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nomor NIK KTP</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.nik}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, nik: e.target.value.replace(/\D/g, '').slice(0, 16) })}
+                          placeholder="16 Digit NIK KTP"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nomor Passport</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.passport}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, passport: e.target.value.toUpperCase() })}
+                          placeholder="Contoh: X1234567"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">NPWP (Opsional)</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.npwp}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, npwp: e.target.value })}
+                          placeholder="Nomor NPWP"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Tempat Lahir</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.pob}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, pob: e.target.value })}
+                          placeholder="Contoh: Sukabumi"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Lahir</label>
+                        <input
+                          type="date"
+                          value={editDetailForm.dob}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, dob: e.target.value })}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+                        <select
+                          value={editDetailForm.gender}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, gender: e.target.value })}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        >
+                          <option value="Laki-laki">Laki-laki</option>
+                          <option value="Perempuan">Perempuan</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Kebangsaan</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.nationality}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, nationality: e.target.value })}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Pekerjaan</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.occupation}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, occupation: e.target.value })}
+                          placeholder="Contoh: Karyawan Swasta / Wiraswasta"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">No. WhatsApp / HP</label>
+                        <input
+                          type="tel"
+                          value={editDetailForm.phone}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, phone: e.target.value })}
+                          placeholder="081234567890"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Alamat Email</label>
+                        <input
+                          type="email"
+                          value={editDetailForm.email}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, email: e.target.value })}
+                          placeholder="nama@email.com"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Alamat Domisili Lengkap</label>
+                        <textarea
+                          rows={2}
+                          value={editDetailForm.address}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, address: e.target.value })}
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bagian 2: Perjalanan & Travel */}
+                  <div className="p-4 bg-sky-50/60 rounded-2xl border border-sky-200 space-y-3">
+                    <h4 className="font-black text-sky-950 text-xs flex items-center gap-1.5">
+                      <CalendarRange size={15} className="text-sky-600" />
+                      <span>Data Perjalanan & Travel / Agen</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Keperluan / Tujuan Perjalanan</label>
+                        <select
+                          value={
+                            PURPOSE_OPTIONS.some(o => o.value === editDetailForm.purpose)
+                              ? editDetailForm.purpose
+                              : '__custom__'
+                          }
+                          onChange={(e) => {
+                            if (e.target.value !== '__custom__') {
+                              setEditDetailForm({ ...editDetailForm, purpose: e.target.value });
+                            }
+                          }}
+                          className="w-full bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        >
+                          {PURPOSE_OPTIONS.map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                          {!PURPOSE_OPTIONS.some(o => o.value === editDetailForm.purpose) && (
+                            <option value="__custom__">{editDetailForm.purpose || 'Lainnya'}</option>
+                          )}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Keberangkatan</label>
+                        <input
+                          type="date"
+                          value={editDetailForm.departureDate}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, departureDate: e.target.value })}
+                          className="w-full bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <CountrySelect
+                          value={editDetailForm.targetCountry}
+                          onChange={(val) => setEditDetailForm({ ...editDetailForm, targetCountry: val })}
+                          required={false}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Travel / Agen</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.travelName}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, travelName: e.target.value })}
+                          placeholder="Contoh: PT. Al-Mulk Tour & Travel"
+                          className="w-full bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Alamat Travel / Agen</label>
+                        <input
+                          type="text"
+                          value={editDetailForm.travelAddress}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, travelAddress: e.target.value })}
+                          placeholder="Contoh: Kota Sukabumi"
+                          className="w-full bg-white border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bagian 3: Jenis Vaksin & Jadwal Layanan */}
+                  <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
+                    <h4 className="font-black text-emerald-950 text-xs flex items-center gap-1.5">
+                      <Syringe size={15} className="text-emerald-600" />
+                      <span>Vaksin & Jadwal Layanan</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Pelayanan / Kunjungan</label>
+                        <input
+                          type="date"
+                          value={editDetailForm.date}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, date: e.target.value })}
+                          className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Jam Layanan</label>
+                        <select
+                          value={editDetailForm.time}
+                          onChange={(e) => setEditDetailForm({ ...editDetailForm, time: e.target.value })}
+                          className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-emerald-500 outline-none"
+                        >
+                          <option value="">-- Pilih Jam Layanan --</option>
+                          {TIME_SLOT_OPTIONS.map(slot => (
+                            <option key={slot} value={slot}>{slot}</option>
+                          ))}
+                          {editDetailForm.time && !TIME_SLOT_OPTIONS.includes(editDetailForm.time) && (
+                            <option value={editDetailForm.time}>{editDetailForm.time}</option>
+                          )}
+                        </select>
+                      </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Nomor NIK KTP</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.nik}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, nik: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Nomor Passport</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.passport}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, passport: e.target.value })}
-                        placeholder="Contoh: X1234567"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Lahir</label>
-                      <input
-                        type="date"
-                        value={editDetailForm.dob}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, dob: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Jenis Kelamin</label>
-                      <select
-                        value={editDetailForm.gender}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, gender: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      >
-                        <option value="Laki-laki">Laki-laki</option>
-                        <option value="Perempuan">Perempuan</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Kebangsaan</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.nationality}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, nationality: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">No. WhatsApp / HP</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.phone}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, phone: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Pelayanan / Kunjungan</label>
-                      <input
-                        type="date"
-                        value={editDetailForm.date}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, date: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Keperluan / Peruntukan</label>
-                      <input
-                        type="text"
-                        value={editDetailForm.purpose}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, purpose: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Alamat Domisili Lengkap</label>
-                      <textarea
-                        rows={2}
-                        value={editDetailForm.address}
-                        onChange={(e) => setEditDetailForm({ ...editDetailForm, address: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 outline-none"
-                      />
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Jenis Vaksin Dipilih</label>
+                      <div className="flex flex-wrap gap-2">
+                        {vaccines.map(v => {
+                          const isChecked = editDetailForm.vaccineIds.includes(v.id);
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => {
+                                setEditDetailForm(prev => {
+                                  const exists = prev.vaccineIds.includes(v.id);
+                                  const nextIds = exists
+                                    ? prev.vaccineIds.filter(id => id !== v.id)
+                                    : [...prev.vaccineIds, v.id];
+                                  return { ...prev, vaccineIds: nextIds };
+                                });
+                              }}
+                              className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                isChecked
+                                  ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                                  : 'bg-white border-emerald-200 text-slate-700 hover:bg-emerald-50'
+                              }`}
+                            >
+                              {isChecked && <Check size={12} strokeWidth={3} />}
+                              <span>{v.name.replace('(Menveo)', '(Menivax ACWY)').replace('(OPV/IPV)', '(IPV)').replace('(Vaxigrip)', '(Flubio)')}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
@@ -4515,10 +4816,75 @@ export default function History() {
                       </span>
                     </div>
 
-                    <div className="col-span-2">
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">NPWP</span>
+                      <span className="font-bold text-slate-800 font-mono">
+                        {selectedBookingDetail.patient?.npwp || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Tempat Lahir</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.patient?.pob || selectedBookingDetail.patient?.tempatLahir || selectedBookingDetail.patient?.birthPlace || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Pekerjaan</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.patient?.occupation || selectedBookingDetail.patient?.pekerjaan || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Alamat Email</span>
+                      <span className="font-bold text-slate-800 break-all">
+                        {selectedBookingDetail.patient?.email || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Jam Layanan</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.time || selectedBookingDetail.patient?.selectedTime || '-'}
+                      </span>
+                    </div>
+
+                    <div>
                       <span className="text-slate-400 font-semibold block text-[11px]">Keperluan / Peruntukan</span>
                       <span className="font-bold text-blue-800">
                         {selectedBookingDetail.patient?.purpose || 'Vaksinasi Internasional'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Tanggal Keberangkatan</span>
+                      <span className="font-bold text-slate-800">
+                        {(selectedBookingDetail.patient?.departureDate || selectedBookingDetail.patient?.tanggalKeberangkatan)
+                          ? formatDisplayDate(selectedBookingDetail.patient?.departureDate || selectedBookingDetail.patient?.tanggalKeberangkatan)
+                          : '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Negara Tujuan</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.patient?.targetCountry || selectedBookingDetail.patient?.negaraTujuan || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Nama Travel / Agen</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.patient?.travelName || selectedBookingDetail.patient?.namaTravel || '-'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400 font-semibold block text-[11px]">Alamat Travel / Agen</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedBookingDetail.patient?.travelAddress || selectedBookingDetail.patient?.alamatTravel || '-'}
                       </span>
                     </div>
 
@@ -4895,7 +5261,7 @@ export default function History() {
                   </div>
                   <p className="text-[11px] text-rose-700 leading-relaxed pt-2 border-t border-rose-200/60">
                     Apakah Anda yakin ingin menghapus data peserta ini? Data yang sudah dihapus tidak dapat dipulihkan.
-                    {deleteConfirmBooking.simrs_synced && (
+                    {(deleteConfirmBooking.simrs_synced || deleteConfirmBooking.simrs_no_rawat || deleteConfirmBooking.simrs_no_rkm_medis || deleteConfirmBooking.patient?.simrs_no_rkm_medis || deleteConfirmBooking.patient?.no_rkm_medis) && (
                       <span className="block mt-1.5 font-semibold text-rose-800">
                         * Pendaftaran dan nomor antrean pasien di SIMRS Khanza juga akan otomatis dibatalkan/dihapus.
                       </span>
