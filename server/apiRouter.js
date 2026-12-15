@@ -388,18 +388,42 @@ export async function handleLocalApi(req, res, next) {
     const db = getDb();
     const targetBooking = (db.bookings || []).find(b => b.id === id);
 
+    let simrsResult = null;
+    let simrsDeleted = false;
+    const hasSimrsLink = Boolean(
+      targetBooking && (
+        targetBooking.simrs_synced ||
+        targetBooking.simrs_no_rawat ||
+        targetBooking.simrs_no_rkm_medis ||
+        targetBooking.patient?.simrs_no_rkm_medis ||
+        targetBooking.patient?.no_rkm_medis
+      )
+    );
+
     // Otomatis hapus juga dari SIMRS jika sudah pernah terdaftar
-    if (targetBooking && (targetBooking.simrs_synced || targetBooking.simrs_no_rawat)) {
+    if (hasSimrsLink) {
       try {
-        await deleteBookingFromSimrs(targetBooking);
+        simrsResult = await deleteBookingFromSimrs(targetBooking);
+        simrsDeleted = Boolean(simrsResult && simrsResult.success);
       } catch (errSimrs) {
         console.warn('[SIMRS auto-delete note]:', errSimrs.message);
+        simrsResult = { success: false, error: errSimrs.message };
       }
     }
 
     db.bookings = (db.bookings || []).filter(b => b.id !== id);
     saveDb(db);
-    return sendJson(200, { success: true, message: 'Data peserta berhasil dihapus dan antrean di SIMRS telah dibersihkan.' });
+    return sendJson(200, {
+      success: true,
+      hasSimrsLink,
+      simrsDeleted,
+      simrsResult,
+      message: hasSimrsLink
+        ? simrsDeleted
+          ? 'Data peserta berhasil dihapus di SIVAKSIN & SIMRS Khanza.'
+          : `Data peserta dihapus di SIVAKSIN, namun gagal menghapus di SIMRS: ${simrsResult?.error || 'cek koneksi SIMRS'}.`
+        : 'Data peserta berhasil dihapus.'
+    });
   }
 
   // 4.1 Daily Usage Reports (Laporan Harian Penggunaan ICV & Vaksin)

@@ -182,12 +182,29 @@ export const updateBookingLocal = async (id: string, updates: Partial<LocalBooki
   }
 };
 
-export const deleteBookingLocal = async (id: string): Promise<{ success: boolean; error?: string }> => {
+export const deleteBookingLocal = async (
+  id: string
+): Promise<{
+  success: boolean;
+  hasSimrsLink?: boolean;
+  simrsDeleted?: boolean;
+  simrsResult?: any;
+  message?: string;
+  error?: string;
+}> => {
   try {
-    const res = await fetch(`${API_BASE}/api/bookings/${id}`, { method: 'DELETE' });
-    if (res.ok) return { success: true };
-    const err = await res.json();
-    return { success: false, error: err.error };
+    const res = await fetch(`${API_BASE}/api/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return {
+        success: true,
+        hasSimrsLink: Boolean(data.hasSimrsLink),
+        simrsDeleted: Boolean(data.simrsDeleted),
+        simrsResult: data.simrsResult,
+        message: data.message,
+      };
+    }
+    return { success: false, error: data.error || 'Gagal menghapus booking lokal' };
   } catch (err: any) {
     return { success: false, error: err.message || 'Gagal menghapus booking lokal' };
   }

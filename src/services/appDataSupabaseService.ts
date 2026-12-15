@@ -155,9 +155,23 @@ export const updateBookingInSupabase = async (
 
 export const deleteBookingInSupabase = async (
   id: string
-): Promise<{ success: boolean; error: string | null }> => {
+): Promise<{
+  success: boolean;
+  hasSimrsLink?: boolean;
+  simrsDeleted?: boolean;
+  simrsResult?: any;
+  message?: string;
+  error: string | null;
+}> => {
   const res = await deleteBookingLocal(id);
-  return { success: res.success, error: res.error || null };
+  return {
+    success: res.success,
+    hasSimrsLink: res.hasSimrsLink,
+    simrsDeleted: res.simrsDeleted,
+    simrsResult: res.simrsResult,
+    message: res.message,
+    error: res.error || null,
+  };
 };
 
 // ==========================================

@@ -122,7 +122,14 @@ interface AppContextType extends AppState {
   updateVaccine: (id: string, updates: Partial<Vaccine>) => Promise<{ success: boolean; error?: string }>;
   deleteVaccine: (id: string) => Promise<{ success: boolean; error?: string }>;
   updateVaccineStock: (id: string, newStock: number) => Promise<void>;
-  deleteBooking: (id: string) => Promise<void>;
+  deleteBooking: (id: string) => Promise<{
+    success: boolean;
+    hasSimrsLink?: boolean;
+    simrsDeleted?: boolean;
+    simrsResult?: any;
+    message?: string;
+    error?: string | null;
+  }>;
   registerUser: (userData: any) => Promise<{success: boolean, error?: string}>;
   loginUser: (userData: any) => Promise<boolean>;
   logout: () => void;
@@ -1179,8 +1186,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const deleteBooking = async (id: string) => {
-    setBookings(prev => prev.filter(b => b.id !== id));
-    await deleteBookingInSupabase(id);
+    const res = await deleteBookingInSupabase(id);
+    if (res.success) {
+      setBookings(prev => prev.filter(b => b.id !== id));
+    }
+    return res;
   };
 
   const addDailyReport = async (
