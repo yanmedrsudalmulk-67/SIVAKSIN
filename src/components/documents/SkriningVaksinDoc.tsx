@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import OfficialDocHeader from '../OfficialDocHeader';
 
 interface SkriningVaksinDocProps {
@@ -60,6 +60,19 @@ export default function SkriningVaksinDoc({
   const [keterangan, setKeterangan] = useState<Record<number, string>>(
     () => patient.screeningNotes || {}
   );
+
+  // Sinkronkan jawaban & catatan skrining saat ganti pasien atau setelah disimpan
+  const savedAnswersJson = JSON.stringify(savedAnswers);
+  const savedNotesJson = JSON.stringify(patient.screeningNotes || {});
+  useEffect(() => {
+    const parsedAnswers = JSON.parse(savedAnswersJson || '{}');
+    const nextAnswers: Record<number, 'ya' | 'tidak' | 'tidak_tahu' | ''> = {};
+    SCREENING_QUESTIONS.forEach((_, idx) => {
+      nextAnswers[idx] = parsedAnswers[idx] || '';
+    });
+    setAnswers(nextAnswers);
+    setKeterangan(JSON.parse(savedNotesJson || '{}'));
+  }, [booking?.id, savedAnswersJson, savedNotesJson]);
 
   const handleAnswerChange = (idx: number, val: 'ya' | 'tidak' | 'tidak_tahu') => {
     if (!canEdit) return;

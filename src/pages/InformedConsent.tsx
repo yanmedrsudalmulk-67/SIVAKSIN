@@ -149,10 +149,10 @@ export default function InformedConsent() {
       );
 
       // Pastikan seluruh logo / gambar di ketiga halaman sudah selesai dimuat
-      const imgs = Array.from(exportRoot.querySelectorAll('img'));
+      const imgs = Array.from(exportRoot.querySelectorAll('img')) as HTMLImageElement[];
       await Promise.all(
         imgs.map(
-          (img) =>
+          (img: HTMLImageElement) =>
             new Promise<void>((resolve) => {
               if (img.complete && img.naturalWidth > 0) {
                 resolve();
@@ -474,7 +474,6 @@ export default function InformedConsent() {
 
               {activeDoc === 'skrining' && (
                 <SkriningVaksinDoc
-                  key={selectedBooking.id}
                   booking={selectedBooking}
                   onUpdateScreening={handleUpdateScreening}
                   canEdit={true}
@@ -517,7 +516,6 @@ export default function InformedConsent() {
           </div>
           <div data-pdf-page="skrining">
             <SkriningVaksinDoc
-              key={`${selectedBooking.id}-${JSON.stringify(selectedBooking.patient?.screeningAnswers || {})}-${JSON.stringify(selectedBooking.patient?.screeningNotes || {})}`}
               booking={selectedBooking}
               isPrintMode={true}
               canEdit={false}
