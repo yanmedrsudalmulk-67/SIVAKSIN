@@ -906,7 +906,6 @@ export default function Register() {
                       </div>
                       <input 
                         type="date"
-                        min={format(new Date(), 'yyyy-MM-dd')}
                         value={formData.departureDate}
                         onChange={(e) => handleUpdate('departureDate', e.target.value)}
                         className="w-full h-[54px] lg:h-12 bg-white border border-slate-200 rounded-[16px] lg:rounded-xl pl-12 pr-4 text-[14px] font-bold text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer hover:border-slate-300"
@@ -1101,15 +1100,24 @@ export default function Register() {
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs text-slate-500 font-medium">Atau kalender mandiri:</span>
-                    <input
-                      type="date"
-                      min={format(new Date(), 'yyyy-MM-dd')}
-                      value={formData.selectedDate}
-                      onChange={handleCustomDateChange}
-                      className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 outline-none focus:border-blue-500 cursor-pointer"
-                    />
+                  <div className="space-y-2 pt-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500 font-medium">Atau kalender mandiri (bisa tanggal mundur / susulan):</span>
+                      <input
+                        type="date"
+                        value={formData.selectedDate}
+                        onChange={handleCustomDateChange}
+                        className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 outline-none focus:border-blue-500 cursor-pointer"
+                      />
+                    </div>
+                    {formData.selectedDate && formData.selectedDate < format(new Date(), 'yyyy-MM-dd') && (
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                        <AlertCircle size={14} className="shrink-0 text-amber-600" />
+                        <span>
+                          Mode Input Susulan: Tanggal kedatangan dipilih ke belakang (<strong>{formatDisplayDate(formData.selectedDate, 'EEEE, d MMMM yyyy')}</strong>).
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
