@@ -11,7 +11,6 @@ import PermohonanVaksinDoc from '../components/documents/PermohonanVaksinDoc';
 import InformedConsentDoc from '../components/documents/InformedConsentDoc';
 import SkriningVaksinDoc from '../components/documents/SkriningVaksinDoc';
 
-import html2pdf from 'html2pdf.js';
 import { renderElementExactCanvas } from '../utils/html2canvasHelper';
 import { jsPDF } from 'jspdf';
 
@@ -30,9 +29,11 @@ export default function InformedConsent() {
   );
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfProgressText, setPdfProgressText] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'fit' | 'actual'>('fit');
   const previewOuterRef = useRef<HTMLDivElement>(null);
   const docScaleRef = useRef<HTMLDivElement>(null);
+  const pdfExportRootRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState<number>(813);
   const [scaledDocHeight, setScaledDocHeight] = useState<number>(1247);
 
@@ -124,77 +125,132 @@ export default function InformedConsent() {
   }, [selectedBooking]);
 
   const handlePrint = async () => {
-    const container = document.getElementById('print-document-container');
-    if (!container) return;
-
-    // Find the actual document sheet (first child)
-    const targetDoc = (container.firstElementChild as HTMLElement) || container;
+    if (!selectedBooking || isGeneratingPdf) return;
 
     setIsGeneratingPdf(true);
-
-    // Save original styles to restore after export
-    const origCssText = targetDoc.style.cssText;
+    setPdfProgressText('Menyiapkan 3 halaman formulir PDF...');
 
     try {
+      // Tunggu React merender container staging 3 halaman off-screen
+      for (let attempt = 0; attempt < 40 && !pdfExportRootRef.current; attempt++) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+      const exportRoot = pdfExportRootRef.current;
+      if (!exportRoot) {
+        throw new Error('Container ekspor 3 halaman PDF belum siap.');
+      }
+
+      // Pastikan layout & font sudah stabil
+      if (document.fonts?.ready) {
+        await document.fonts.ready.catch(() => undefined);
+      }
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+
+      // Pastikan seluruh logo / gambar di ketiga halaman sudah selesai dimuat
+      const imgs = Array.from(exportRoot.querySelectorAll('img'));
+      await Promise.all(
+        imgs.map(
+          (img) =>
+            new Promise<void>((resolve) => {
+              if (img.complete && img.naturalWidth > 0) {
+                resolve();
+                return;
+              }
+              const timer = setTimeout(resolve, 3000);
+              const done = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+            })
+        )
+      );
+
+      // Urutan 3 halaman: 1. Form Permohonan -> 2. Informed Consent -> 3. Form Skrining
+      const pageOrder: Array<{ key: DocType; label: string }> = [
+        { key: 'permohonan', label: 'Form Permohonan' },
+        { key: 'consent', label: 'Informed Consent' },
+        { key: 'skrining', label: 'Form Skrining' },
+      ];
+
       // Standard F4 sheet at 96 DPI: 215mm = 813px, 330mm = 1247px, 25mm (2.5cm) margin = 94.5px padding
       const sheetWidthPx = 813;
       const sheetHeightPx = 1247;
       const margin25mmPx = '94.5px';
-
-      targetDoc.style.boxShadow = 'none';
-      targetDoc.style.border = 'none';
-      targetDoc.style.margin = '0px';
-      targetDoc.style.width = `${sheetWidthPx}px`;
-      targetDoc.style.maxWidth = `${sheetWidthPx}px`;
-      targetDoc.style.minHeight = `${sheetHeightPx}px`;
-      targetDoc.style.padding = margin25mmPx;
-      targetDoc.style.backgroundColor = '#ffffff';
-      targetDoc.style.color = '#000000';
-      targetDoc.style.boxSizing = 'border-box';
-
-      const docName = activeDoc === 'permohonan' ? 'Permohonan'
-                    : activeDoc === 'consent' ? 'Informed_Consent'
-                    : 'Skrining';
-      const patientName = selectedBooking?.patient?.name?.replace(/ /g, '_') || 'Pasien';
-
-      // Render using the browser's native layout engine so PDF matches the in-app view 100% identically
-      const canvas = await renderElementExactCanvas(targetDoc, {
-        scale: 3, // High resolution ~288 DPI
-        width: sheetWidthPx,
-        minHeight: sheetHeightPx,
-      });
-
-      const imgData = canvas.toDataURL('image/png');
+      const pdfWidth = 215;
+      const pdfHeight = 330;
+      const renderScale = window.innerWidth < 768 ? 2 : 2.5;
 
       // Standard Indonesian Folio / F4 size: 215mm x 330mm
       const pdf = new jsPDF({
         orientation: 'p',
         unit: 'mm',
-        format: [215, 330],
+        format: [pdfWidth, pdfHeight],
         compress: true,
       });
 
-      const pdfWidth = 215;
-      const pdfHeight = 330;
-      const naturalHeightMm = (canvas.height * pdfWidth) / canvas.width;
+      for (let idx = 0; idx < pageOrder.length; idx++) {
+        const { key, label } = pageOrder[idx];
+        setPdfProgressText(`Memproses halaman ${idx + 1}/3 (${label})...`);
 
-      if (naturalHeightMm <= pdfHeight + 1) {
-        // 1:1 exact F4 mapping (padding 94.5px = exact 2.5 cm margins on top, right, bottom, left)
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      } else {
-        // Fit proportionally if an unusually long address pushes height slightly past 330mm
-        const ratio = pdfHeight / naturalHeightMm;
-        const drawW = pdfWidth * ratio;
-        const offsetX = (pdfWidth - drawW) / 2;
-        pdf.addImage(imgData, 'PNG', offsetX, 0, drawW, pdfHeight);
+        const pageWrapper = exportRoot.querySelector(`[data-pdf-page="${key}"]`) as HTMLElement | null;
+        const targetDoc = (pageWrapper?.firstElementChild as HTMLElement | null) || pageWrapper;
+        if (!targetDoc) continue;
+
+        targetDoc.style.boxShadow = 'none';
+        targetDoc.style.border = 'none';
+        targetDoc.style.margin = '0px';
+        targetDoc.style.width = `${sheetWidthPx}px`;
+        targetDoc.style.maxWidth = `${sheetWidthPx}px`;
+        targetDoc.style.minHeight = `${sheetHeightPx}px`;
+        targetDoc.style.padding = margin25mmPx;
+        targetDoc.style.backgroundColor = '#ffffff';
+        targetDoc.style.color = '#000000';
+        targetDoc.style.boxSizing = 'border-box';
+
+        const canvas = await renderElementExactCanvas(targetDoc, {
+          scale: renderScale,
+          width: sheetWidthPx,
+          minHeight: sheetHeightPx,
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const naturalHeightMm = (canvas.height * pdfWidth) / canvas.width;
+
+        if (idx > 0) {
+          pdf.addPage([pdfWidth, pdfHeight], 'p');
+        }
+
+        if (naturalHeightMm <= pdfHeight + 1) {
+          // 1:1 exact F4 mapping (padding 94.5px = exact 2.5 cm margins on top, right, bottom, left)
+          pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+        } else {
+          // Fit proportionally if an unusually long address pushes height slightly past 330mm
+          const ratio = pdfHeight / naturalHeightMm;
+          const drawW = pdfWidth * ratio;
+          const offsetX = (pdfWidth - drawW) / 2;
+          pdf.addImage(imgData, 'PNG', offsetX, 0, drawW, pdfHeight, undefined, 'FAST');
+        }
       }
 
-      pdf.save(`Dokumen_${docName}_${patientName}_F4.pdf`);
+      const rawPatientName = String(
+        selectedBooking?.patient?.name ||
+        selectedBooking?.patient?.fullName ||
+        'Pasien'
+      )
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, ' ');
+
+      pdf.save(`Informed Consent_${rawPatientName || 'Pasien'}.pdf`);
     } catch (err) {
-      console.error('Gagal membuat PDF:', err);
+      console.error('Gagal membuat PDF 3 halaman:', err);
       window.print();
     } finally {
-      targetDoc.style.cssText = origCssText;
+      setPdfProgressText(null);
       setIsGeneratingPdf(false);
     }
   };
@@ -231,11 +287,11 @@ export default function InformedConsent() {
             </p>
           </div>
 
-          {/* Tombol Unduh Dokumen: Hanya Icon Saja di Pojok Kanan Atas */}
+          {/* Tombol Unduh Dokumen (3 Formulir Lengkap dalam 1 PDF F4) */}
           <button
             onClick={handlePrint}
             disabled={isGeneratingPdf || !selectedBooking}
-            title="Unduh / Cetak Dokumen PDF"
+            title="Unduh 3 Formulir (Permohonan, Informed Consent, Skrining) dalam 1 PDF"
             className="w-11 h-11 rounded-2xl bg-white hover:bg-sky-50 active:scale-95 text-[#0284C7] border border-sky-100 shadow-md shadow-sky-600/10 flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 group shrink-0"
           >
             {isGeneratingPdf ? (
@@ -276,6 +332,13 @@ export default function InformedConsent() {
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {pdfProgressText && (
+            <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5">
+              <div className="w-4 h-4 border-2 border-[#0284C7] border-t-transparent rounded-full animate-spin shrink-0"></div>
+              <span>{pdfProgressText}</span>
             </div>
           )}
 
@@ -411,6 +474,7 @@ export default function InformedConsent() {
 
               {activeDoc === 'skrining' && (
                 <SkriningVaksinDoc
+                  key={selectedBooking.id}
                   booking={selectedBooking}
                   onUpdateScreening={handleUpdateScreening}
                   canEdit={true}
@@ -420,6 +484,47 @@ export default function InformedConsent() {
           </div>
         )}
       </div>
+
+      {/* Off-screen 3-Page F4 Staging Container (Form Permohonan + Informed Consent + Form Skrining) */}
+      {isGeneratingPdf && selectedBooking && (
+        <div
+          ref={pdfExportRootRef}
+          aria-hidden="true"
+          className="f4-preview-scaled print:hidden"
+          style={{
+            position: 'fixed',
+            left: '-12000px',
+            top: 0,
+            width: `${F4_WIDTH_PX}px`,
+            backgroundColor: '#ffffff',
+            pointerEvents: 'none',
+            zIndex: -1,
+          }}
+        >
+          <div data-pdf-page="permohonan">
+            <PermohonanVaksinDoc
+              booking={selectedBooking}
+              vaccinesList={vaccinesListString}
+              isPrintMode={true}
+            />
+          </div>
+          <div data-pdf-page="consent">
+            <InformedConsentDoc
+              booking={selectedBooking}
+              vaccinesList={vaccinesListString}
+              isPrintMode={true}
+            />
+          </div>
+          <div data-pdf-page="skrining">
+            <SkriningVaksinDoc
+              key={`${selectedBooking.id}-${JSON.stringify(selectedBooking.patient?.screeningAnswers || {})}-${JSON.stringify(selectedBooking.patient?.screeningNotes || {})}`}
+              booking={selectedBooking}
+              isPrintMode={true}
+              canEdit={false}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

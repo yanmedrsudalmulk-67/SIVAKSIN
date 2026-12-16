@@ -97,6 +97,36 @@ body::-webkit-scrollbar,
     margin: 0 !important;
     box-sizing: border-box !important;
   }
+  .f4-preview-scaled .f4-header-logo-wrap {
+    width: 96px !important;
+  }
+  .f4-preview-scaled .f4-header-logo {
+    width: 80px !important;
+    height: 96px !important;
+  }
+  .f4-preview-scaled .f4-header-h2 {
+    font-size: 19px !important;
+    letter-spacing: 0.05em !important;
+    white-space: normal !important;
+  }
+  .f4-preview-scaled .f4-header-h3 {
+    font-size: 18px !important;
+    letter-spacing: 0.05em !important;
+    white-space: normal !important;
+  }
+  .f4-preview-scaled .f4-header-h1 {
+    font-size: 21px !important;
+    letter-spacing: 0.025em !important;
+    white-space: normal !important;
+  }
+  .f4-preview-scaled .f4-header-p {
+    font-size: 12px !important;
+    line-height: 1.375 !important;
+  }
+  .f4-preview-scaled .f4-skrining-identity-row {
+    flex-direction: row !important;
+    align-items: baseline !important;
+  }
 }
 
 .hide-scrollbar::-webkit-scrollbar {

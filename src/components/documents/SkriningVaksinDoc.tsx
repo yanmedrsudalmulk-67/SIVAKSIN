@@ -130,7 +130,7 @@ export default function SkriningVaksinDoc({
 
       {/* Baris Identitas Pelaku Perjalanan (sesuai format resmi tanpa kotak luar) */}
       <div
-        className="my-4 text-[12px] flex flex-col sm:flex-row justify-between sm:items-baseline gap-3 bg-white text-black"
+        className="f4-skrining-identity-row my-4 text-[12px] flex flex-col sm:flex-row justify-between sm:items-baseline gap-3 bg-white text-black"
         style={{ backgroundColor: '#ffffff', color: '#000000' }}
       >
         <div className="flex items-baseline flex-1 gap-1.5">
