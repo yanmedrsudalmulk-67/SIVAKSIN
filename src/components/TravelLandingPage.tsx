@@ -460,13 +460,18 @@ export function TravelLandingPage() {
                       : 'text-emerald-700 bg-emerald-50';
                   return (
                     <div className={`rounded-2xl bg-white border px-4 py-3.5 sm:px-5 sm:py-4 min-h-[108px] sm:min-h-[122px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 truncate">E-ICV</span>
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`}></span>
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight">
+                          E-ICV{' '}
+                          <span className="font-bold normal-case tracking-normal text-[10px] sm:text-[11px] text-slate-500">
+                            (Sertifikat Vaksinasi)
+                          </span>
+                        </span>
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${dotColor}`}></span>
                       </div>
                       <div className="mt-2 flex items-baseline gap-1.5">
                         <span className="text-2xl sm:text-3xl font-black leading-none text-slate-900">{qty}</span>
-                        <span className="text-[11px] sm:text-xs font-bold text-slate-500">buku</span>
+                        <span className="text-[11px] sm:text-xs font-bold text-slate-500">Unit</span>
                       </div>
                       <span className={`inline-flex items-center self-start px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold mt-2 leading-tight ${badgeStyle}`}>
                         {qty <= 0 ? 'Stok Habis' : qty <= 10 ? 'Menipis' : 'Tersedia'}
@@ -481,12 +486,12 @@ export function TravelLandingPage() {
                   const lowerName = (v.name || '').toLowerCase();
                   const isPolio = v.id === 'v2' || lowerName.includes('polio') || lowerName.includes('ipv');
                   const shortName = lowerName.includes('meningitis')
-                    ? 'Meningitis'
+                    ? 'Vaksin Meningitis'
                     : isPolio
-                      ? 'Polio (IPV)'
+                      ? 'Vaksin Polio (IPV)'
                       : lowerName.includes('influenza') || lowerName.includes('flu')
-                        ? 'Influenza'
-                        : v.name;
+                        ? 'Vaksin Influenza'
+                        : (lowerName.startsWith('vaksin') ? v.name : `Vaksin ${v.name}`);
                   const unitLabel = isPolio ? 'dosis' : 'vial';
                   const borderColor = qty <= 0
                     ? 'border-rose-300 ring-1 ring-rose-200/80'
@@ -505,9 +510,9 @@ export function TravelLandingPage() {
                       : 'bg-emerald-500';
                   return (
                     <div key={v.id} className={`rounded-2xl bg-white border px-4 py-3.5 sm:px-5 sm:py-4 min-h-[108px] sm:min-h-[122px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 truncate" title={v.name}>{shortName}</span>
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`}></span>
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight" title={v.name}>{shortName}</span>
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${dotColor}`}></span>
                       </div>
                       <div className="mt-2 flex items-baseline gap-1.5">
                         <span className="text-2xl sm:text-3xl font-black leading-none text-slate-900">{qty}</span>
@@ -683,22 +688,26 @@ export function TravelLandingPage() {
         {/* 4 Popular Package Cards Grid matching Image */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           
-          {/* Card 1: Greek Islands Escape */}
-          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.08)] border border-slate-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+          {/* Card 1: Greek Islands Escape (Segera Hadir) */}
+          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.06)] border border-slate-100 flex flex-col justify-between transition-all duration-300 group">
             <div>
-              <div className="h-72 sm:h-80 w-full overflow-hidden relative">
+              <div className="h-72 sm:h-80 w-full overflow-hidden relative bg-slate-100">
                 <img
                   src="https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=800&q=80"
                   alt="Greek Islands Escape"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover brightness-[0.82] grayscale-[25%] group-hover:scale-105 transition-transform duration-500"
                 />
-                <span className="absolute top-3 left-3 bg-[#A7FF00] text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/45 via-slate-900/10 to-transparent pointer-events-none"></div>
+                <span className="absolute top-3 left-3 bg-white/90 text-slate-800 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
                   Eropa & Mediterania
+                </span>
+                <span className="absolute top-3 right-3 bg-slate-900/80 text-white border border-white/20 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                  Segera Hadir
                 </span>
               </div>
 
               <div className="p-5">
-                <h3 className="text-base font-black text-slate-900 group-hover:text-[#0038D1] transition-colors">
+                <h3 className="text-base font-black text-slate-700">
                   Greek Islands Escape
                 </h3>
 
@@ -707,36 +716,31 @@ export function TravelLandingPage() {
                     <MapPin size={12} className="text-slate-400" />
                     Greece
                   </span>
-                  <span>✈ 6 Days / 5 Nights</span>
+                  <span>Layanan Segera Hadir</span>
                 </div>
               </div>
             </div>
 
-            <div className="px-5 pb-5 pt-2 border-t border-slate-100/80 flex items-center justify-between">
+            <div className="px-5 pb-5 pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xl font-black text-slate-900">$1,299</div>
-                <span className="text-[10px] text-slate-400 font-semibold block -mt-0.5">Per Person (Rp 525.000)</span>
+                <div className="text-base sm:text-lg font-black text-slate-500 leading-tight">Segera Hadir</div>
+                <span className="text-[10px] text-slate-400 font-semibold block mt-0.5">Belum tersedia saat ini</span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 text-xs font-black text-amber-500 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200/50">
-                  <Star size={12} fill="#F59E0B" className="text-amber-500" />
-                  <span>4.8</span>
-                </div>
-
-                <button
-                  onClick={() => handleSelectPackage('Greek Islands Escape / Wisata Eropa')}
-                  className="w-9 h-9 rounded-full bg-[#A7FF00] text-slate-950 hover:bg-[#97ea00] hover:scale-105 transition-all flex items-center justify-center cursor-pointer shadow-xs"
-                  title="Pilih Paket Ini"
-                >
-                  <ArrowRight size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center cursor-not-allowed shrink-0"
+                title="Segera Hadir — layanan belum tersedia"
+                aria-label="Segera Hadir"
+              >
+                <ArrowRight size={16} />
+              </button>
             </div>
           </div>
 
           {/* Card 2: Paket Bundling Umroh (Poster Makkah & Umrah Air Penuh Rapi) */}
-          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.12)] border border-sky-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_18px_42px_rgba(0,56,209,0.14)] border-2 border-[#0038D1]/20 ring-2 ring-[#A7FF00]/50 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
             <div>
               <div className="h-72 sm:h-80 w-full overflow-hidden relative bg-white">
                 <img
@@ -746,6 +750,9 @@ export function TravelLandingPage() {
                 />
                 <span className="absolute top-3 left-3 bg-[#A7FF00] text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
                   Paket Bundling Umroh
+                </span>
+                <span className="absolute top-3 right-3 bg-emerald-600 text-white px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                  Tersedia
                 </span>
               </div>
 
@@ -787,22 +794,26 @@ export function TravelLandingPage() {
             </div>
           </div>
 
-          {/* Card 3: Canadian Rockies */}
-          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.08)] border border-slate-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+          {/* Card 3: Canadian Rockies (Segera Hadir) */}
+          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.06)] border border-slate-100 flex flex-col justify-between transition-all duration-300 group">
             <div>
-              <div className="h-72 sm:h-80 w-full overflow-hidden relative">
+              <div className="h-72 sm:h-80 w-full overflow-hidden relative bg-slate-100">
                 <img
                   src="https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&w=800&q=80"
                   alt="Canadian Rockies"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover brightness-[0.82] grayscale-[25%] group-hover:scale-105 transition-transform duration-500"
                 />
-                <span className="absolute top-3 left-3 bg-[#A7FF00] text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/45 via-slate-900/10 to-transparent pointer-events-none"></div>
+                <span className="absolute top-3 left-3 bg-white/90 text-slate-800 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
                   Komplit Umroh & Haji
+                </span>
+                <span className="absolute top-3 right-3 bg-slate-900/80 text-white border border-white/20 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                  Segera Hadir
                 </span>
               </div>
 
               <div className="p-5">
-                <h3 className="text-base font-black text-slate-900 group-hover:text-[#0038D1] transition-colors">
+                <h3 className="text-base font-black text-slate-700">
                   Canadian Rockies
                 </h3>
 
@@ -811,50 +822,49 @@ export function TravelLandingPage() {
                     <MapPin size={12} className="text-slate-400" />
                     Canada
                   </span>
-                  <span>✈ 7 Days / 6 Nights</span>
+                  <span>Layanan Segera Hadir</span>
                 </div>
               </div>
             </div>
 
-            <div className="px-5 pb-5 pt-2 border-t border-slate-100/80 flex items-center justify-between">
+            <div className="px-5 pb-5 pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xl font-black text-slate-900">$1,799</div>
-                <span className="text-[10px] text-slate-400 font-semibold block -mt-0.5">Per Person (Rp 775.000)</span>
+                <div className="text-base sm:text-lg font-black text-slate-500 leading-tight">Segera Hadir</div>
+                <span className="text-[10px] text-slate-400 font-semibold block mt-0.5">Belum tersedia saat ini</span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 text-xs font-black text-amber-500 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200/50">
-                  <Star size={12} fill="#F59E0B" className="text-amber-500" />
-                  <span>4.7</span>
-                </div>
-
-                <button
-                  onClick={() => handleSelectPackage('Canadian Rockies / Komplit Haji & Umroh')}
-                  className="w-9 h-9 rounded-full bg-[#A7FF00] text-slate-950 hover:bg-[#97ea00] hover:scale-105 transition-all flex items-center justify-center cursor-pointer shadow-xs"
-                  title="Pilih Paket Ini"
-                >
-                  <ArrowRight size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center cursor-not-allowed shrink-0"
+                title="Segera Hadir — layanan belum tersedia"
+                aria-label="Segera Hadir"
+              >
+                <ArrowRight size={16} />
+              </button>
             </div>
           </div>
 
-          {/* Card 4: Japan Discovery */}
-          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.08)] border border-slate-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+          {/* Card 4: Japan Discovery (Segera Hadir) */}
+          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_16px_36px_rgba(2,132,199,0.06)] border border-slate-100 flex flex-col justify-between transition-all duration-300 group">
             <div>
-              <div className="h-72 sm:h-80 w-full overflow-hidden relative">
+              <div className="h-72 sm:h-80 w-full overflow-hidden relative bg-slate-100">
                 <img
                   src="https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=80"
                   alt="Japan Discovery"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover brightness-[0.82] grayscale-[25%] group-hover:scale-105 transition-transform duration-500"
                 />
-                <span className="absolute top-3 left-3 bg-[#A7FF00] text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/45 via-slate-900/10 to-transparent pointer-events-none"></div>
+                <span className="absolute top-3 left-3 bg-white/90 text-slate-800 px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
                   Asia Timur & Flubio
+                </span>
+                <span className="absolute top-3 right-3 bg-slate-900/80 text-white border border-white/20 backdrop-blur-xs px-2.5 py-1 rounded-full text-[10px] font-black shadow-xs">
+                  Segera Hadir
                 </span>
               </div>
 
               <div className="p-5">
-                <h3 className="text-base font-black text-slate-900 group-hover:text-[#0038D1] transition-colors">
+                <h3 className="text-base font-black text-slate-700">
                   Japan Discovery
                 </h3>
 
@@ -863,31 +873,26 @@ export function TravelLandingPage() {
                     <MapPin size={12} className="text-slate-400" />
                     Japan
                   </span>
-                  <span>✈ 8 Days / 7 Nights</span>
+                  <span>Layanan Segera Hadir</span>
                 </div>
               </div>
             </div>
 
-            <div className="px-5 pb-5 pt-2 border-t border-slate-100/80 flex items-center justify-between">
+            <div className="px-5 pb-5 pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xl font-black text-slate-900">$2,199</div>
-                <span className="text-[10px] text-slate-400 font-semibold block -mt-0.5">Per Person (Rp 250.000)</span>
+                <div className="text-base sm:text-lg font-black text-slate-500 leading-tight">Segera Hadir</div>
+                <span className="text-[10px] text-slate-400 font-semibold block mt-0.5">Belum tersedia saat ini</span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 text-xs font-black text-amber-500 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200/50">
-                  <Star size={12} fill="#F59E0B" className="text-amber-500" />
-                  <span>4.9</span>
-                </div>
-
-                <button
-                  onClick={() => handleSelectPackage('Japan Discovery / Vaksin Influenza')}
-                  className="w-9 h-9 rounded-full bg-[#A7FF00] text-slate-950 hover:bg-[#97ea00] hover:scale-105 transition-all flex items-center justify-center cursor-pointer shadow-xs"
-                  title="Pilih Paket Ini"
-                >
-                  <ArrowRight size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center cursor-not-allowed shrink-0"
+                title="Segera Hadir — layanan belum tersedia"
+                aria-label="Segera Hadir"
+              >
+                <ArrowRight size={16} />
+              </button>
             </div>
           </div>
 
