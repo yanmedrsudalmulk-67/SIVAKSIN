@@ -434,7 +434,7 @@ export default function InformedConsent() {
                 : 'overflow-hidden'
             }`}
             style={
-              isMobileScaled && !isGeneratingPdf
+              isMobileScaled
                 ? { height: `${Math.ceil(scaledDocHeight * f4Scale)}px` }
                 : undefined
             }
@@ -443,10 +443,10 @@ export default function InformedConsent() {
               ref={docScaleRef}
               id="print-document-container"
               className={`relative print:!transform-none print:!w-full ${
-                isMobileScaled && !isGeneratingPdf ? 'f4-preview-scaled' : ''
+                isMobileScaled ? 'f4-preview-scaled' : ''
               } ${previewMode === 'actual' && containerWidth < F4_WIDTH_PX ? 'f4-preview-scaled' : ''}`}
               style={
-                isMobileScaled && !isGeneratingPdf
+                isMobileScaled
                   ? {
                       width: `${F4_WIDTH_PX}px`,
                       transform: `scale(${f4Scale})`,
