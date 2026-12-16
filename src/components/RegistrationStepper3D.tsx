@@ -497,7 +497,7 @@ export default function RegistrationStepper3D({
 
                 {/* Precisely Centered Step Label Directly Under Each 3D Pedestal */}
                 <span
-                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-3 whitespace-nowrap text-[10px] sm:text-[11px] font-extrabold tracking-[0.09em] transition-colors duration-300 ${
+                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-2.5 sm:mt-3 text-[8.5px] sm:text-[11px] font-extrabold tracking-[0.03em] sm:tracking-[0.09em] text-center leading-tight max-w-[90px] sm:max-w-none sm:whitespace-nowrap transition-colors duration-300 ${
                     isActive
                       ? 'text-[#0F3DDE]'
                       : isCompleted

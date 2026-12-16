@@ -88,6 +88,17 @@ body::-webkit-scrollbar,
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+@media screen {
+  .f4-preview-scaled .print-document-f4 {
+    width: 813px !important;
+    max-width: 813px !important;
+    min-height: 1247px !important;
+    padding: 94.5px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+}
+
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }

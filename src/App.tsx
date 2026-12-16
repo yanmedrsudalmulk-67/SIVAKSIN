@@ -7,6 +7,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './store/AppContext';
 import MobileLayout from './layouts/MobileLayout';
+import AdminPasswordGate from './components/AdminPasswordGate';
 import Welcome from './pages/Welcome';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -35,14 +36,42 @@ export default function App() {
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<Home />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/history" element={<History />} />
+            <Route
+              path="/history"
+              element={
+                <AdminPasswordGate menuName="Riwayat">
+                  <History />
+                </AdminPasswordGate>
+              }
+            />
             <Route path="/schedule" element={<Schedule />} />
             <Route path="/informed-consent" element={<InformedConsent />} />
             <Route path="/notifications" element={<Notifications />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/certificate" element={<Certificate />} />
+            <Route
+              path="/profile"
+              element={
+                <AdminPasswordGate menuName="Pengaturan">
+                  <Profile />
+                </AdminPasswordGate>
+              }
+            />
+            <Route
+              path="/certificate"
+              element={
+                <AdminPasswordGate menuName="E-ICV">
+                  <Certificate />
+                </AdminPasswordGate>
+              }
+            />
             <Route path="/status" element={<Status />} />
-            <Route path="/anafilaktik" element={<AnafilaktikKit />} />
+            <Route
+              path="/anafilaktik"
+              element={
+                <AdminPasswordGate menuName="Kit Syok">
+                  <AnafilaktikKit />
+                </AdminPasswordGate>
+              }
+            />
           </Route>
 
           <Route path="/admin" element={<Admin />} />

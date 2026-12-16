@@ -15,6 +15,7 @@ import {
   Settings
 } from './TravelStickerIcons';
 import { useAppStore } from '../store/AppContext';
+import { isAdminPinUnlocked, setAdminPinUnlocked } from './AdminPasswordGate';
 
 export function TravelNavbar() {
   const { user, role, notifications, logout } = useAppStore();
@@ -22,6 +23,13 @@ export function TravelNavbar() {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => isAdminPinUnlocked());
+
+  useEffect(() => {
+    const syncLock = () => setAdminUnlocked(isAdminPinUnlocked());
+    window.addEventListener('sivaksin:admin-lock-changed', syncLock);
+    return () => window.removeEventListener('sivaksin:admin-lock-changed', syncLock);
+  }, []);
 
   // Scroll state for dynamic glassmorphism elevation
   const [scrolled, setScrolled] = useState(false);
@@ -67,17 +75,17 @@ export function TravelNavbar() {
           : 'bg-[#0038D1]/90 backdrop-blur-xl border-b border-white/20 shadow-[0_8px_32px_rgba(0,56,209,0.25)]'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
         
         {/* ========================================================================= */}
         {/* LOGO RESMI: Shield Logo SIVAKSIN + UOBK RSUD AL-MULK KOTA SUKABUMI         */}
         {/* ========================================================================= */}
         <div 
           onClick={() => navigate('/home')}
-          className="flex items-center gap-3 cursor-pointer group select-none"
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none min-w-0"
         >
           {/* Logo Shield 3D: Clean High-Res Smooth White Outline Sejajar Judul & Subjudul */}
-          <div className="w-12 h-12 flex items-center justify-center transition-transform group-hover:scale-105 duration-300 shrink-0">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center transition-transform group-hover:scale-105 duration-300 shrink-0">
             <img 
               src="/sivaksin_shield_logo_outlined.png" 
               alt="Logo Resmi SIVAKSIN" 
@@ -85,11 +93,11 @@ export function TravelNavbar() {
             />
           </div>
 
-          <div className="flex flex-col justify-center">
-            <span className="font-['League_Spartan',sans-serif] text-[22px] sm:text-2xl font-black tracking-wider text-white leading-tight drop-shadow-sm">
+          <div className="flex flex-col justify-center min-w-0">
+            <span className="font-['League_Spartan',sans-serif] text-[19px] sm:text-2xl font-black tracking-wider text-white leading-tight drop-shadow-sm">
               SIVAKSIN
             </span>
-            <span className="text-[9px] sm:text-[9.5px] tracking-[0.14em] uppercase font-bold text-sky-100/90 leading-tight drop-shadow-xs">
+            <span className="text-[8px] sm:text-[9.5px] tracking-[0.06em] sm:tracking-[0.14em] uppercase font-bold text-sky-100/90 leading-tight drop-shadow-xs truncate">
               UOBK RSUD AL-MULK KOTA SUKABUMI
             </span>
           </div>
@@ -238,6 +246,20 @@ export function TravelNavbar() {
                   </button>
                 </div>
 
+                {adminUnlocked && (
+                  <button
+                    onClick={() => {
+                      setUserDropdownOpen(false);
+                      setAdminPinUnlocked(false);
+                      navigate('/home');
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 text-amber-700 transition-colors flex items-center gap-2 font-bold border-t border-slate-100 mt-1 cursor-pointer"
+                  >
+                    <ShieldCheck size={14} />
+                    <span>Kunci Akses Admin</span>
+                  </button>
+                )}
+
                 {user ? (
                   <button
                     onClick={() => {
@@ -346,6 +368,19 @@ export function TravelNavbar() {
             <Settings size={16} />
             <span>Pengaturan Sistem</span>
           </button>
+          {adminUnlocked && (
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setAdminPinUnlocked(false);
+                navigate('/home');
+              }}
+              className="w-full text-left py-2 text-[#A7FF00] hover:text-white flex items-center gap-2 font-black"
+            >
+              <ShieldCheck size={16} />
+              <span>Kunci Akses Admin</span>
+            </button>
+          )}
         </div>
       )}
     </header>

@@ -530,6 +530,30 @@ export default function Schedule() {
           </div>
         )}
       </div>
+
+      {/* Floating Tombol WhatsApp Chat Admin (Pojok Kanan Bawah) */}
+      <a
+        href="https://wa.me/6285864344464?text=Halo%20Admin%20SIVAKSIN%20RSUD%20Al-Mulk%2C%20saya%20ingin%20memperbaiki%20data%20pendaftaran%20vaksinasi."
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat Admin melalui WhatsApp (085864344464)"
+        title="Hubungi Admin via WhatsApp: 085864344464"
+        className="fixed bottom-[calc(92px+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6 z-40 flex flex-col items-center gap-1.5 group print:hidden"
+      >
+        <span className="bg-slate-900/90 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-md tracking-wide whitespace-nowrap group-hover:bg-[#128C7E] transition-colors">
+          Chat Admin
+        </span>
+        <span className="w-14 h-14 rounded-full bg-[#25D366] hover:bg-[#1ebe5a] text-white shadow-[0_10px_28px_rgba(37,211,102,0.45)] flex items-center justify-center transition-all group-hover:scale-105 active:scale-95 border-2 border-white">
+          <svg
+            viewBox="0 0 32 32"
+            fill="currentColor"
+            className="w-7 h-7"
+            aria-hidden="true"
+          >
+            <path d="M16.004 3C8.832 3 3 8.832 3 16.004c0 2.292.6 4.53 1.74 6.504L3 29l6.684-1.712a12.94 12.94 0 0 0 6.32 1.624h.005C23.172 28.912 29 23.08 29 15.908 29 8.832 23.172 3 16.004 3zm7.604 18.36c-.324.91-1.61 1.668-2.634 1.888-.7.148-1.614.266-4.692-1.01-3.938-1.632-6.472-5.636-6.67-5.898-.19-.26-1.592-2.12-1.592-4.044 0-1.924 1.008-2.87 1.366-3.262.324-.356.86-.518 1.372-.518.166 0 .316.008.45.016.394.016.592.04.852.662.324.78 1.114 2.716 1.21 2.914.098.198.196.466.066.726-.122.268-.23.386-.428.616-.198.23-.386.406-.584.654-.18.214-.384.442-.158.83.226.386 1.006 1.66 2.162 2.69 1.486 1.324 2.738 1.734 3.126 1.926.388.19.616.16.842-.098.23-.26.976-1.138 1.236-1.528.258-.39.518-.324.872-.194.356.13 2.262 1.066 2.65 1.26.388.194.646.292.742.454.096.162.096.938-.228 1.848z" />
+          </svg>
+        </span>
+      </a>
     </div>
   );
 }

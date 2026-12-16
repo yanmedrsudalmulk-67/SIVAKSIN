@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../store/AppContext';
 import { 
@@ -30,6 +30,44 @@ export default function InformedConsent() {
   );
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'fit' | 'actual'>('fit');
+  const previewOuterRef = useRef<HTMLDivElement>(null);
+  const docScaleRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(813);
+  const [scaledDocHeight, setScaledDocHeight] = useState<number>(1247);
+
+  const F4_WIDTH_PX = 813;
+  const F4_HEIGHT_PX = 1247;
+
+  useEffect(() => {
+    const updateSize = () => {
+      if (previewOuterRef.current) {
+        const w = previewOuterRef.current.clientWidth;
+        if (w > 0) setContainerWidth(w);
+      }
+      if (docScaleRef.current) {
+        const sheet = docScaleRef.current.firstElementChild as HTMLElement | null;
+        if (sheet) {
+          const h = sheet.scrollHeight || sheet.offsetHeight || F4_HEIGHT_PX;
+          setScaledDocHeight(Math.max(F4_HEIGHT_PX, h));
+        }
+      }
+    };
+    updateSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateSize) : null;
+    if (ro && previewOuterRef.current) ro.observe(previewOuterRef.current);
+    if (ro && docScaleRef.current) ro.observe(docScaleRef.current);
+    window.addEventListener('resize', updateSize);
+    const t = setTimeout(updateSize, 120);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', updateSize);
+      ro?.disconnect();
+    };
+  }, [activeDoc, selectedBookingId, previewMode]);
+
+  const isMobileScaled = previewMode === 'fit' && containerWidth > 0 && containerWidth < F4_WIDTH_PX;
+  const f4Scale = isMobileScaled ? Math.min(1, containerWidth / F4_WIDTH_PX) : 1;
 
   // Selected Booking
   const selectedBooking = useMemo(() => {
@@ -249,50 +287,68 @@ export default function InformedConsent() {
           )}
 
           {/* 3 Document Switcher Tabs (Sesuai Tema Biru Aplikasi) */}
-          <div className="grid grid-cols-3 gap-2 bg-slate-200/60 p-1.5 rounded-2xl border border-slate-200/50">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-slate-200/60 p-1 sm:p-1.5 rounded-2xl border border-slate-200/50">
             <button
               onClick={() => setActiveDoc('permohonan')}
-              className={`py-3 px-2 rounded-xl font-bold text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 text-center cursor-pointer ${
+              className={`py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-xl font-bold text-[10.5px] sm:text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center cursor-pointer ${
                 activeDoc === 'permohonan'
                   ? 'bg-white text-[#0284C7] shadow-sm border border-sky-100'
                   : 'text-slate-600 hover:text-[#0284C7] hover:bg-white/60'
               }`}
             >
-              <FileText size={16} className={activeDoc === 'permohonan' ? 'text-[#0284C7]' : ''} />
+              <FileText size={15} className={activeDoc === 'permohonan' ? 'text-[#0284C7]' : ''} />
               <span className="leading-tight">1. Form Permohonan</span>
             </button>
 
             <button
               onClick={() => setActiveDoc('consent')}
-              className={`py-3 px-2 rounded-xl font-bold text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 text-center cursor-pointer ${
+              className={`py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-xl font-bold text-[10.5px] sm:text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center cursor-pointer ${
                 activeDoc === 'consent'
                   ? 'bg-white text-[#0284C7] shadow-sm border border-sky-100'
                   : 'text-slate-600 hover:text-[#0284C7] hover:bg-white/60'
               }`}
             >
-              <FileCheck2 size={16} className={activeDoc === 'consent' ? 'text-[#0284C7]' : ''} />
+              <FileCheck2 size={15} className={activeDoc === 'consent' ? 'text-[#0284C7]' : ''} />
               <span className="leading-tight">2. Informed Consent</span>
             </button>
 
             <button
               onClick={() => setActiveDoc('skrining')}
-              className={`py-3 px-2 rounded-xl font-bold text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 text-center cursor-pointer ${
+              className={`py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-xl font-bold text-[10.5px] sm:text-xs transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-center cursor-pointer ${
                 activeDoc === 'skrining'
                   ? 'bg-white text-[#0284C7] shadow-sm border border-sky-100'
                   : 'text-slate-600 hover:text-[#0284C7] hover:bg-white/60'
               }`}
             >
-              <ClipboardCheck size={16} className={activeDoc === 'skrining' ? 'text-[#0284C7]' : ''} />
+              <ClipboardCheck size={15} className={activeDoc === 'skrining' ? 'text-[#0284C7]' : ''} />
               <span className="leading-tight">3. Form Skrining</span>
             </button>
           </div>
+
+          {/* Mobile F4 Fit / Zoom Switcher */}
+          {containerWidth < F4_WIDTH_PX && selectedBooking && (
+            <div className="flex items-center justify-between gap-2 bg-sky-50/80 border border-sky-100 rounded-2xl px-3 py-2 text-[11px]">
+              <span className="font-semibold text-sky-900 leading-tight">
+                {previewMode === 'fit'
+                  ? `Tampilan F4 penuh (${Math.round(f4Scale * 100)}%)`
+                  : 'Mode Zoom 100% (geser ke samping)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewMode(m => (m === 'fit' ? 'actual' : 'fit'))}
+                className="shrink-0 px-2.5 py-1 rounded-xl bg-white border border-sky-200 text-[#0284C7] font-bold cursor-pointer hover:bg-sky-100/70 transition-colors"
+              >
+                {previewMode === 'fit' ? 'Perbesar 100%' : 'Pas Layar F4'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Main Document Viewer Container */}
-      <div className="max-w-5xl mx-auto px-2 sm:px-4 mt-6">
+      <div className="max-w-5xl mx-auto px-2 sm:px-4 mt-4 sm:mt-6 print:p-0 print:m-0 print:max-w-none">
         {!selectedBooking ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 shadow-sm max-w-md mx-auto">
+          <div className="bg-white rounded-3xl p-8 sm:p-12 text-center border border-slate-200 shadow-sm max-w-md mx-auto">
             <AlertCircle size={40} className="text-slate-300 mx-auto mb-3" />
             <h3 className="font-bold text-slate-800 text-base mb-1">Belum Ada Data Booking</h3>
             <p className="text-xs text-slate-500 mb-6">
@@ -307,29 +363,60 @@ export default function InformedConsent() {
             </button>
           </div>
         ) : (
-          <div id="print-document-container" className="relative">
-            {/* Active Document Render */}
-            {activeDoc === 'permohonan' && (
-              <PermohonanVaksinDoc
-                booking={selectedBooking}
-                vaccinesList={vaccinesListString}
-              />
-            )}
+          <div
+            ref={previewOuterRef}
+            className={`w-full print:overflow-visible print:h-auto ${
+              previewMode === 'actual' && containerWidth < F4_WIDTH_PX
+                ? 'overflow-x-auto pb-3'
+                : 'overflow-hidden'
+            }`}
+            style={
+              isMobileScaled && !isGeneratingPdf
+                ? { height: `${Math.ceil(scaledDocHeight * f4Scale)}px` }
+                : undefined
+            }
+          >
+            <div
+              ref={docScaleRef}
+              id="print-document-container"
+              className={`relative print:!transform-none print:!w-full ${
+                isMobileScaled && !isGeneratingPdf ? 'f4-preview-scaled' : ''
+              } ${previewMode === 'actual' && containerWidth < F4_WIDTH_PX ? 'f4-preview-scaled' : ''}`}
+              style={
+                isMobileScaled && !isGeneratingPdf
+                  ? {
+                      width: `${F4_WIDTH_PX}px`,
+                      transform: `scale(${f4Scale})`,
+                      transformOrigin: 'top left',
+                    }
+                  : previewMode === 'actual' && containerWidth < F4_WIDTH_PX
+                    ? { width: `${F4_WIDTH_PX}px` }
+                    : undefined
+              }
+            >
+              {/* Active Document Render */}
+              {activeDoc === 'permohonan' && (
+                <PermohonanVaksinDoc
+                  booking={selectedBooking}
+                  vaccinesList={vaccinesListString}
+                />
+              )}
 
-            {activeDoc === 'consent' && (
-              <InformedConsentDoc
-                booking={selectedBooking}
-                vaccinesList={vaccinesListString}
-              />
-            )}
+              {activeDoc === 'consent' && (
+                <InformedConsentDoc
+                  booking={selectedBooking}
+                  vaccinesList={vaccinesListString}
+                />
+              )}
 
-            {activeDoc === 'skrining' && (
-              <SkriningVaksinDoc
-                booking={selectedBooking}
-                onUpdateScreening={handleUpdateScreening}
-                canEdit={true}
-              />
-            )}
+              {activeDoc === 'skrining' && (
+                <SkriningVaksinDoc
+                  booking={selectedBooking}
+                  onUpdateScreening={handleUpdateScreening}
+                  canEdit={true}
+                />
+              )}
+            </div>
           </div>
         )}
       </div>

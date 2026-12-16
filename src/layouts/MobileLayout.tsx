@@ -20,12 +20,12 @@ export default function MobileLayout() {
   const isHomePage = location.pathname === '/home' || location.pathname === '/';
 
   return (
-    <div className={`min-h-screen ${isHomePage ? 'bg-[#0038D1]' : 'bg-[#EEF2F6]'} flex flex-col font-sans antialiased text-slate-800 selection:bg-[#A7FF00]/30`}>
+    <div className={`min-h-screen ${isHomePage ? 'bg-[#0038D1]' : 'bg-[#EEF2F6]'} flex flex-col font-sans antialiased text-slate-800 selection:bg-[#A7FF00]/30 overflow-x-clip`}>
       {/* Top Travel Navbar with Glassmorphism */}
       <TravelNavbar />
 
       {/* Main Page Content */}
-      <main className={`flex-1 w-full ${isHomePage ? '-mt-20' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}`}>
+      <main className={`flex-1 w-full min-w-0 ${isHomePage ? '-mt-16 sm:-mt-20 pb-24 lg:pb-0' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28 lg:pb-8'}`}>
         <Outlet />
       </main>
 

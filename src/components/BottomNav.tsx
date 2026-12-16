@@ -20,7 +20,7 @@ export function BottomNav() {
   }).length;
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 w-full max-w-md mx-auto z-50 print:hidden transition-all duration-300 lg:hidden md:landscape:hidden">
+    <nav className="fixed bottom-0 inset-x-0 w-full max-w-full sm:max-w-lg mx-auto z-50 print:hidden transition-all duration-300 lg:hidden md:landscape:hidden">
       {/* Container wrapper for smooth desktop pill dock experience */}
       <div className="relative w-full md:rounded-[28px] md:border md:border-slate-200/90 md:shadow-[0_12px_36px_rgba(15,23,42,0.14)] md:bg-white/95 md:backdrop-blur-sm">
         

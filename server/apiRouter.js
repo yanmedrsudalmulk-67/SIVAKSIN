@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 const sessions = new Map();
 const publicUser = ({ password, ...user }) => user;
 import { getDb, saveDb, saveUploadedFile } from './dbHandler.js';
@@ -63,6 +63,23 @@ export async function handleLocalApi(req, res, next) {
     sessions.delete(sessionToken);
     res.setHeader('Set-Cookie', 'sivaksin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
     return sendJson(200, { success: true });
+  }
+  if (pathname === '/api/admin/verify-pin' && req.method === 'POST') {
+    readBody((err, body) => {
+      if (err || !body || typeof body.password !== 'string') {
+        return sendJson(400, { ok: false, error: 'Masukkan password admin.' });
+      }
+      const expected = String(process.env.ADMIN_ACCESS_PIN || '100505').trim();
+      const provided = body.password.trim();
+      const a = Buffer.from(provided, 'utf8');
+      const b = Buffer.from(expected, 'utf8');
+      const matched = a.length === b.length && timingSafeEqual(a, b);
+      if (!matched) {
+        return sendJson(401, { ok: false, error: 'Password admin salah. Silakan coba lagi.' });
+      }
+      return sendJson(200, { ok: true });
+    });
+    return;
   }
   if (pathname === '/api/admin/users' && req.method === 'GET') {
     if (!isAdmin) return sendJson(403, { error: 'Silakan masuk dengan akun admin.' });
@@ -227,6 +244,31 @@ export async function handleLocalApi(req, res, next) {
       for (const key of Object.keys(body.patient)) if (key.startsWith('e_icv_')) delete body.patient[key];
       const db = getDb();
       if (body.id && db.bookings.some(b => b.id === body.id)) return sendJson(409, { error: 'Nomor pendaftaran sudah digunakan.' });
+
+      // Validasi ketersediaan stok E-ICV dan vaksin secara realtime
+      const eicvStock = Number(db.app_settings?.eicv_stock ?? 0);
+      if (eicvStock <= 0) {
+        return sendJson(409, {
+          error: 'Stok sedang kosong: Stok Buku E-ICV habis. Pendaftaran sementara tidak dapat dilakukan.'
+        });
+      }
+
+      const requestedVaccineIds = Array.isArray(body.vaccineIds) && body.vaccineIds.length > 0
+        ? body.vaccineIds
+        : [body.vaccineId || 'v1'];
+
+      const emptyVaccines = [];
+      for (const vId of requestedVaccineIds) {
+        const vac = (db.vaccines || []).find(v => v.id === vId);
+        if (vac && (Number(vac.stock) || 0) <= 0) {
+          emptyVaccines.push(vac.name);
+        }
+      }
+      if (emptyVaccines.length > 0) {
+        return sendJson(409, {
+          error: `Stok sedang kosong: ${emptyVaccines.join(', ')} habis. Pendaftaran sementara tidak dapat dilakukan.`
+        });
+      }
       
       const newBooking = {
         id: body.id || `BK-${Date.now().toString().slice(-6)}`,

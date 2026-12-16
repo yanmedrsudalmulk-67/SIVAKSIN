@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronLeft, CheckCircle2, UploadCloud, Calendar as CalendarIcon, 
@@ -24,10 +24,60 @@ import {
 
 export default function Register() {
   const navigate = useNavigate();
-  const { vaccines, addBooking, user, updateUser } = useAppStore();
+  const { vaccines, eicvStock, addBooking, user, updateUser } = useAppStore();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string>('');
   const [createdBookingId, setCreatedBookingId] = useState<string>('');
+  const [liveVaccines, setLiveVaccines] = useState(vaccines || []);
+  const [liveEicvStock, setLiveEicvStock] = useState<number>(eicvStock ?? 0);
+
+  useEffect(() => {
+    setLiveVaccines(vaccines || []);
+  }, [vaccines]);
+
+  useEffect(() => {
+    if (typeof eicvStock === 'number') {
+      setLiveEicvStock(eicvStock);
+    }
+  }, [eicvStock]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [step]);
+
+  useEffect(() => {
+    let active = true;
+    const loadLiveStock = async () => {
+      try {
+        const [vacRes, setRes] = await Promise.all([
+          fetch('/api/vaccines'),
+          fetch('/api/settings'),
+        ]);
+        if (!active) return;
+        if (vacRes.ok) {
+          const vData = await vacRes.json();
+          if (Array.isArray(vData)) setLiveVaccines(vData);
+        }
+        if (setRes.ok) {
+          const sData = await setRes.json();
+          if (typeof sData?.eicv_stock === 'number') setLiveEicvStock(sData.eicv_stock);
+        }
+      } catch {
+        // Fallback ke stok store jika offline
+      }
+    };
+    loadLiveStock();
+    return () => { active = false; };
+  }, []);
+
+  const displayVaccines = liveVaccines.length > 0 ? liveVaccines : (vaccines || []);
+  const isEicvEmpty = (Number(liveEicvStock) || 0) <= 0;
+  const outOfStockVaccines = displayVaccines.filter(v => (Number(v.stock) || 0) <= 0);
+  const allVaccinesEmpty = displayVaccines.length > 0 && outOfStockVaccines.length === displayVaccines.length;
+  const isRegistrationBlocked = isEicvEmpty || allVaccinesEmpty;
 
   const [isUploadingKtp, setIsUploadingKtp] = useState(false);
   const [isUploadingPassport, setIsUploadingPassport] = useState(false);
@@ -111,7 +161,7 @@ export default function Register() {
   };
 
   const selectAllAvailableVaccines = () => {
-    const available = vaccines.filter(v => (v.stock || 0) > 0).map(v => v.id);
+    const available = displayVaccines.filter(v => (v.stock || 0) > 0).map(v => v.id);
     setFormData(prev => ({
       ...prev,
       selectedVaccines: available,
@@ -128,8 +178,8 @@ export default function Register() {
   };
 
   const selectedVaccinesList = useMemo(() => {
-    return vaccines.filter(v => formData.selectedVaccines.includes(v.id));
-  }, [vaccines, formData.selectedVaccines]);
+    return displayVaccines.filter(v => formData.selectedVaccines.includes(v.id));
+  }, [displayVaccines, formData.selectedVaccines]);
 
   // Cek apakah paket bundling Meningitis + Polio aktif
   const isBundlingMeningitisPolio = useMemo(() => {
@@ -214,6 +264,17 @@ export default function Register() {
       return;
     }
     const [y, m, d] = val.split('-').map(Number);
+    // Saat user sedang mengetik tahun di input date (mis. 0002 / 0020 / 0202), jangan munculkan peringatan prematur
+    if (!y || y < 1900 || y > 2100 || !m || !d) {
+      handleUpdate('selectedDate', val);
+      return;
+    }
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    // Mode input susulan (tanggal mundur / sudah terlewat): izinkan semua tanggal tanpa blokir alert
+    if (val < todayStr) {
+      handleUpdate('selectedDate', val);
+      return;
+    }
     const dateObj = new Date(y, m - 1, d);
     const day = dateObj.getDay();
     if (day === 0 || day === 6) {
@@ -348,6 +409,21 @@ export default function Register() {
 
   // Konfirmasi & Selesaikan Booking (Tahap 3 Selesai -> Langsung Simpan)
   const handleCompleteBooking = async () => {
+    setSubmitError('');
+
+    if (isRegistrationBlocked) {
+      setSubmitError(
+        `Stok sedang kosong: ${isEicvEmpty ? 'Buku E-ICV' : ''}${isEicvEmpty && allVaccinesEmpty ? ' dan ' : ''}${allVaccinesEmpty ? 'seluruh vaksin' : ''} habis. Pendaftaran sementara tidak dapat dilakukan.`
+      );
+      return;
+    }
+
+    const emptyChosen = selectedVaccinesList.filter(v => (Number(v.stock) || 0) <= 0);
+    if (emptyChosen.length > 0) {
+      setSubmitError(`Stok sedang kosong: ${emptyChosen.map(v => v.name).join(', ')}. Silakan hapus pilihan vaksin tersebut.`);
+      return;
+    }
+
     setIsSubmitting(true);
     const newId = `BK${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
     setCreatedBookingId(newId);
@@ -413,9 +489,9 @@ export default function Register() {
       }
 
       setStep(4);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Booking submission error:', err);
-      setStep(4);
+      setSubmitError(err?.message || 'Pendaftaran gagal disimpan. Periksa stok dan koneksi server.');
     } finally {
       setIsSubmitting(false);
     }
@@ -447,11 +523,13 @@ export default function Register() {
   const renderFloatingStepNav = () => {
     const canGoBack = step > 1 && !isSubmitting;
     const isNextDisabled =
-      step === 1
-        ? !isStep1Valid || isScanningAnyDoc
-        : step === 2
-          ? !isStep2Valid
-          : !isStep3Valid || isSubmitting;
+      isRegistrationBlocked || (
+        step === 1
+          ? !isStep1Valid || isScanningAnyDoc
+          : step === 2
+            ? !isStep2Valid
+            : !isStep3Valid || isSubmitting
+      );
 
     const nextHint =
       step === 1
@@ -476,7 +554,7 @@ export default function Register() {
     };
 
     return (
-      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-white/90 backdrop-blur-md p-2 rounded-2xl border border-slate-200/90 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]">
+      <div className="fixed bottom-[calc(92px+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6 z-50 flex items-center gap-2 bg-white/95 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl border border-slate-200/90 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.10)]">
         <button
           type="button"
           onClick={prevStep}
@@ -515,10 +593,41 @@ export default function Register() {
   };
 
   return (
-    <div className="pb-safe flex flex-col relative w-full h-full font-sans">
+    <div className="pb-40 lg:pb-24 flex flex-col relative w-full h-full font-sans">
 
       {/* Main Container */}
-      <div className={`p-4 sm:p-6 lg:py-7 flex-1 flex flex-col relative z-20 mx-auto w-full ${step < 4 ? 'max-w-3xl lg:max-w-6xl' : 'max-w-3xl'}`}>
+      <div className={`px-3 pt-4 pb-6 sm:p-6 lg:py-7 flex-1 flex flex-col relative z-20 mx-auto w-full ${step < 4 ? 'max-w-3xl lg:max-w-6xl' : 'max-w-3xl'}`}>
+        {/* Notifikasi Blokir Otomatis Bila Stok E-ICV / Seluruh Vaksin Kosong */}
+        {step < 4 && isRegistrationBlocked && (
+          <div className="mb-4 rounded-3xl bg-rose-50 border-2 border-rose-200 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-2xl bg-rose-600 text-white shrink-0">
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <h4 className="font-black text-rose-900 text-sm">Pendaftaran Ditutup Sementara — Stok Sedang Kosong</h4>
+                <p className="text-xs text-rose-800 mt-0.5 leading-relaxed">
+                  Mohon maaf, stok <strong>{isEicvEmpty ? 'Buku / Sertifikat E-ICV' : ''}{isEicvEmpty && allVaccinesEmpty ? ' dan ' : ''}{allVaccinesEmpty ? 'seluruh jenis vaksin' : ''}</strong> saat ini sedang kosong. Peserta belum dapat mendaftar hingga stok tersedia kembali.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/home')}
+              className="shrink-0 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
+            >
+              Kembali ke Beranda
+            </button>
+          </div>
+        )}
+
+        {step < 4 && submitError && (
+          <div className="mb-4 rounded-2xl bg-rose-50 border border-rose-300 p-3.5 flex items-start gap-2.5 text-rose-800 text-xs font-semibold">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         {step < 4 && (
           <div className="w-full lg:max-w-3xl lg:mx-auto mb-3">
             <RegistrationStepper3D
@@ -1000,10 +1109,20 @@ export default function Register() {
                   </span>
                 </div>
 
+                {/* Warning bila ada vaksin yang sedang kosong */}
+                {outOfStockVaccines.length > 0 && (
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-xs text-amber-900 font-semibold">
+                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                    <span>
+                      Stok sedang kosong: <strong>{outOfStockVaccines.map(v => v.name).join(', ')}</strong>. Vaksin tersebut sementara tidak dapat dipilih untuk pendaftaran.
+                    </span>
+                  </div>
+                )}
+
                 {/* List of Vaccines */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  {vaccines.map(v => {
-                    const isOutOfStock = (v.stock || 0) <= 0;
+                  {displayVaccines.map(v => {
+                    const isOutOfStock = (Number(v.stock) || 0) <= 0;
                     const isSelected = formData.selectedVaccines.includes(v.id);
 
                     return (
@@ -1014,7 +1133,7 @@ export default function Register() {
                         }}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-start justify-between gap-3 ${
                           isOutOfStock
-                            ? 'opacity-50 border-slate-100 bg-slate-50 cursor-not-allowed'
+                            ? 'opacity-65 border-rose-200 bg-rose-50/40 cursor-not-allowed'
                             : isSelected
                             ? 'border-blue-600 bg-blue-50/30 ring-2 ring-blue-500/10'
                             : 'border-slate-100 hover:border-slate-200 bg-white'
@@ -1028,8 +1147,14 @@ export default function Register() {
                                 .replace('(OPV/IPV)', '(IPV)')
                                 .replace('(Vaxigrip)', '(Flubio)')}
                             </h4>
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
-                              Stok: {v.stock}
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                                isOutOfStock
+                                  ? 'text-rose-700 bg-rose-100 border-rose-200'
+                                  : 'text-emerald-700 bg-emerald-50 border-emerald-100'
+                              }`}
+                            >
+                              {isOutOfStock ? 'Stok Sedang Kosong' : `Stok: ${v.stock}`}
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">{v.description}</p>
@@ -1110,14 +1235,22 @@ export default function Register() {
                         className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 outline-none focus:border-blue-500 cursor-pointer"
                       />
                     </div>
-                    {formData.selectedDate && formData.selectedDate < format(new Date(), 'yyyy-MM-dd') && (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
-                        <AlertCircle size={14} className="shrink-0 text-amber-600" />
-                        <span>
-                          Mode Input Susulan: Tanggal kedatangan dipilih ke belakang (<strong>{formatDisplayDate(formData.selectedDate, 'EEEE, d MMMM yyyy')}</strong>).
-                        </span>
-                      </div>
-                    )}
+                    {formData.selectedDate && formData.selectedDate < format(new Date(), 'yyyy-MM-dd') && (() => {
+                      const [py, pm, pd] = formData.selectedDate.split('-').map(Number);
+                      const isCompleteDate = Boolean(py && py >= 1900 && pm && pd);
+                      if (!isCompleteDate) return null;
+                      const dayNum = new Date(py, pm - 1, pd).getDay();
+                      const isWeekend = dayNum === 0 || dayNum === 6;
+                      return (
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                          <AlertCircle size={14} className="shrink-0 text-amber-600" />
+                          <span>
+                            Mode Input Susulan: Tanggal kedatangan dipilih ke belakang (<strong>{formatDisplayDate(formData.selectedDate, 'EEEE, d MMMM yyyy')}</strong>)
+                            {isWeekend ? ' — hari akhir pekan tetap diizinkan untuk input susulan.' : '.'}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -1142,67 +1275,6 @@ export default function Register() {
                         </button>
                       );
                     })}
-                  </div>
-                </div>
-
-                {/* Pilih Dokter Pemeriksa */}
-                <div className="space-y-2 pt-3 border-t border-slate-100">
-                  <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                    <span>Dokter Pemeriksa Poli Vaksinasi Internasional:</span>
-                    <span className="text-[11px] font-semibold text-blue-600">Poli U0029</span>
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleUpdate('doctor_code', 'D00057');
-                        handleUpdate('doctor_name', 'dr. M. Arifin Ramadhani');
-                      }}
-                      className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
-                        formData.doctor_code === 'D00057'
-                          ? 'bg-blue-50/90 border-blue-500 text-blue-900 shadow-xs ring-2 ring-blue-500/20'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-black uppercase text-blue-600 bg-blue-100/70 px-2 py-0.5 rounded-md">
-                          D00057
-                        </span>
-                        {formData.doctor_code === 'D00057' && (
-                          <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-                        )}
-                      </div>
-                      <span className="font-extrabold text-xs block text-slate-800">
-                        dr. M. Arifin Ramadhani
-                      </span>
-                      <span className="text-[10px] text-slate-400 block">Dokter Pemeriksa Vaksinasi</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleUpdate('doctor_code', 'D00179');
-                        handleUpdate('doctor_name', 'dr. Chrysman Andreria Hatulely');
-                      }}
-                      className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
-                        formData.doctor_code === 'D00179'
-                          ? 'bg-blue-50/90 border-blue-500 text-blue-900 shadow-xs ring-2 ring-blue-500/20'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-black uppercase text-emerald-600 bg-emerald-100/70 px-2 py-0.5 rounded-md">
-                          D00179
-                        </span>
-                        {formData.doctor_code === 'D00179' && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                        )}
-                      </div>
-                      <span className="font-extrabold text-xs block text-slate-800">
-                        dr. Chrysman Andreria Hatulely
-                      </span>
-                      <span className="text-[10px] text-slate-400 block">Dokter Pemeriksa Vaksinasi</span>
-                    </button>
                   </div>
                 </div>
               </div>
@@ -1258,31 +1330,25 @@ export default function Register() {
               <h2 className="text-2xl font-black text-slate-800 tracking-tight mb-2">
                 Booking Berhasil Terdaftar!
               </h2>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-full text-xs font-bold mb-3">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Terintegrasi Langsung ke SIMRS RSUD Al-Mulk (Poli Vaksinasi Internasional)</span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium max-w-sm leading-relaxed mb-8">
-                Data registrasi Anda telah tersimpan dan disinkronkan ke SIMRS. Anda dapat langsung mencetak
-                Formulir Permohonan, Informed Consent, dan Form Skrining Vaksinasi.
+              <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-sm leading-relaxed mb-4">
+                Data pendaftaran vaksinasi Anda telah berhasil tersimpan. Silakan cek jadwal pelayanan Anda pada menu <strong>Jadwal</strong>.
               </p>
+
+              <div className="w-full max-w-md mb-6 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 text-left leading-relaxed">
+                <AlertCircle size={16} className="shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  Bila terdapat kesalahan penginputan data peserta, silakan hubungi Admin melalui tombol <strong>Chat Admin (WhatsApp)</strong> di pojok kanan bawah pada menu <strong>Jadwal</strong>.
+                </span>
+              </div>
 
               {/* Primary Action Buttons */}
               <div className="w-full max-w-md space-y-3">
                 <button
-                  onClick={() => navigate(`/informed-consent?id=${createdBookingId}`)}
-                  className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 transition-all cursor-pointer active:scale-95"
-                >
-                  <FileCheck2 size={18} />
-                  <span>Cetak Informed Consent & Formulir Resmi</span>
-                </button>
-
-                <button
                   onClick={() => navigate('/schedule')}
-                  className="w-full h-14 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95"
+                  className="w-full h-14 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer active:scale-95"
                 >
                   <CalendarIcon size={18} />
-                  <span>Lihat Jadwal Saya</span>
+                  <span>Lihat Jadwal</span>
                 </button>
 
                 <button
