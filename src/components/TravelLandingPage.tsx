@@ -414,21 +414,21 @@ export function TravelLandingPage() {
         <div className="bg-white rounded-[28px] sm:rounded-[36px] shadow-[0_24px_60px_rgba(15,23,42,0.12),0_4px_16px_rgba(2,132,199,0.06)] border border-slate-100 p-3 sm:p-4 relative">
           
           {/* Real-Time Ketersediaan Stok E-ICV & Stok Vaksin Saat Ini */}
-          <div className="relative overflow-hidden rounded-[22px] sm:rounded-[26px] bg-gradient-to-r from-[#0038D1] via-[#0052FF] to-[#38BDF8] p-3.5 sm:p-5 shadow-[0_14px_34px_rgba(0,56,209,0.22)]">
+          <div className="relative overflow-visible rounded-[22px] sm:rounded-[26px] bg-gradient-to-r from-[#0038D1] via-[#0052FF] to-[#38BDF8] p-3.5 sm:p-5 shadow-[0_14px_34px_rgba(0,56,209,0.22)]">
             {/* Soft Atmospheric Glow Layers Matching Daftar Harga Vaksin */}
-            <div className="absolute inset-0 pointer-events-none select-none z-0">
+            <div className="absolute inset-0 rounded-[22px] sm:rounded-[26px] overflow-hidden pointer-events-none select-none z-0">
               <div className="absolute -top-16 -right-16 w-56 h-56 bg-[#A7FF00]/15 rounded-full blur-3xl"></div>
               <div className="absolute -bottom-16 left-1/4 w-48 h-48 bg-sky-300/20 rounded-full blur-3xl"></div>
             </div>
 
             <div className="relative z-10">
-              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 sm:mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-6 sm:mb-7">
                 <div className="inline-flex items-center gap-2 bg-[#A7FF00] text-slate-950 px-3.5 sm:px-4 py-2 rounded-full shadow-md shadow-[#A7FF00]/30">
                   <span className="inline-flex items-center justify-center shrink-0" style={{ animation: 'vaccineMove 1.8s ease-in-out infinite' }}>
                     <Syringe size={16} strokeWidth={2.5} className="text-slate-950" />
                   </span>
                   <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-950">
-                    Ketersediaan Stok Realtime
+                    Ketersediaan Stok E-ICV &amp; Vaksin
                   </span>
                 </div>
                 <button
@@ -443,8 +443,8 @@ export function TravelLandingPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-                {/* Kartu Stok Buku / Sertifikat E-ICV */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2.5 gap-y-5 sm:gap-3.5">
+                {/* Kartu Stok Buku / Sertifikat E-ICV dengan 3D Pop-Up Sertifikat Asli */}
                 {(() => {
                   const qty = Number(liveEicvStock) || 0;
                   const borderColor = qty <= 0
@@ -459,40 +459,73 @@ export function TravelLandingPage() {
                       ? 'text-amber-700 bg-amber-50'
                       : 'text-emerald-700 bg-emerald-50';
                   return (
-                    <div className={`rounded-2xl bg-white border px-4 py-3.5 sm:px-5 sm:py-4 min-h-[108px] sm:min-h-[122px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight">
+                    <div className={`relative overflow-visible group/stock rounded-2xl bg-white border px-3.5 py-3.5 sm:px-5 sm:py-4 min-h-[112px] sm:min-h-[126px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
+                      {/* 3D Pop-Up Sertifikat E-ICV Asli (Melayang Halus seperti Hero Section) */}
+                      <div
+                        className="absolute -top-3.5 right-2 sm:-top-4 sm:right-3 z-20 pointer-events-none select-none flex flex-col items-center"
+                        style={{ animation: 'sivaksinFloat 3.6s ease-in-out infinite' }}
+                      >
+                        <div className="relative flex items-end">
+                          <img
+                            src="/buku_kuning_hd.jpg"
+                            alt="Buku Kuning ICV Resmi"
+                            className="w-[24px] sm:w-[30px] h-auto object-contain rounded-[5px] border border-yellow-300/90 shadow-[0_8px_16px_rgba(15,23,42,0.28)] transform -rotate-[10deg] -mr-3 mb-0.5 transition-transform duration-300 group-hover/stock:-rotate-[14deg]"
+                          />
+                          <img
+                            src="/eicv_cert_hd.jpg"
+                            alt="Sertifikat E-ICV Kemenkes RI"
+                            className="relative z-10 w-[32px] sm:w-[40px] h-auto object-contain rounded-[6px] border border-amber-200/90 shadow-[0_12px_22px_rgba(15,23,42,0.34)] transform rotate-[7deg] transition-transform duration-300 group-hover/stock:rotate-0 group-hover/stock:scale-110"
+                          />
+                        </div>
+                        <div className="w-8 sm:w-10 h-1.5 mt-0.5 rounded-full bg-slate-900/20 blur-[3px]"></div>
+                      </div>
+
+                      <div className="pr-12 sm:pr-16">
+                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight block">
                           E-ICV{' '}
-                          <span className="font-bold normal-case tracking-normal text-[10px] sm:text-[11px] text-slate-500">
+                          <span className="font-bold normal-case tracking-normal text-[10px] sm:text-[11px] text-slate-500 block sm:inline">
                             (Sertifikat Vaksinasi)
                           </span>
                         </span>
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${dotColor}`}></span>
                       </div>
                       <div className="mt-2 flex items-baseline gap-1.5">
                         <span className="text-2xl sm:text-3xl font-black leading-none text-slate-900">{qty}</span>
                         <span className="text-[11px] sm:text-xs font-bold text-slate-500">Unit</span>
                       </div>
-                      <span className={`inline-flex items-center self-start px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold mt-2 leading-tight ${badgeStyle}`}>
-                        {qty <= 0 ? 'Stok Habis' : qty <= 10 ? 'Menipis' : 'Tersedia'}
+                      <span className={`inline-flex items-center gap-1.5 self-start px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold mt-2 leading-tight ${badgeStyle}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`}></span>
+                        <span>{qty <= 0 ? 'Stok Habis' : qty <= 10 ? 'Menipis' : 'Tersedia'}</span>
                       </span>
                     </div>
                   );
                 })()}
 
-                {/* Kartu Stok Setiap Vaksin */}
+                {/* Kartu Stok Setiap Vaksin dengan Botol 3D Pop-Up Banner Sesuai Jenis */}
                 {displayVaccines.map((v) => {
                   const qty = Number(v.stock) || 0;
                   const lowerName = (v.name || '').toLowerCase();
+                  const isMeningitis = v.id === 'v1' || lowerName.includes('meningitis');
                   const isPolio = v.id === 'v2' || lowerName.includes('polio') || lowerName.includes('ipv');
-                  const shortName = lowerName.includes('meningitis')
+                  const isInfluenza = v.id === 'v3' || lowerName.includes('influenza') || lowerName.includes('flu');
+                  const shortName = isMeningitis
                     ? 'Vaksin Meningitis'
                     : isPolio
                       ? 'Vaksin Polio (IPV)'
-                      : lowerName.includes('influenza') || lowerName.includes('flu')
+                      : isInfluenza
                         ? 'Vaksin Influenza'
                         : (lowerName.startsWith('vaksin') ? v.name : `Vaksin ${v.name}`);
                   const unitLabel = isPolio ? 'dosis' : 'vial';
+                  const vialImgSrc = isPolio
+                    ? '/assets/aistudio/Vaksin_Polio_Glossy_3D_Vial_12252e7e.png'
+                    : isInfluenza
+                      ? '/assets/aistudio/Vaksin_Influenza_Glossy_3D_Vial.png'
+                      : '/assets/aistudio/Glossy_3D_Meningitis_Vaccine_Vial_d0ffed8a.png';
+                  const tiltClass = isPolio ? '-rotate-[7deg]' : isInfluenza ? 'rotate-[6deg]' : 'rotate-[7deg]';
+                  const floatAnim = isPolio
+                    ? 'sivaksinFloat 3.8s ease-in-out infinite 0.55s'
+                    : isInfluenza
+                      ? 'sivaksinFloat 3.6s ease-in-out infinite 0.85s'
+                      : 'sivaksinFloat 3.5s ease-in-out infinite 0.25s';
                   const borderColor = qty <= 0
                     ? 'border-rose-300 ring-1 ring-rose-200/80'
                     : qty <= (isPolio ? 10 : 5)
@@ -509,17 +542,32 @@ export function TravelLandingPage() {
                       ? 'bg-amber-500'
                       : 'bg-emerald-500';
                   return (
-                    <div key={v.id} className={`rounded-2xl bg-white border px-4 py-3.5 sm:px-5 sm:py-4 min-h-[108px] sm:min-h-[122px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight" title={v.name}>{shortName}</span>
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${dotColor}`}></span>
+                    <div key={v.id} className={`relative overflow-visible group/stock rounded-2xl bg-white border px-3.5 py-3.5 sm:px-5 sm:py-4 min-h-[112px] sm:min-h-[126px] flex flex-col justify-between min-w-0 shadow-[0_8px_20px_rgba(0,25,110,0.14)] hover:-translate-y-0.5 transition-all ${borderColor}`}>
+                      {/* 3D Pop-Up Glossy Vaccine Vial */}
+                      <div
+                        className="absolute -top-5 right-2 sm:-top-6 sm:right-3.5 z-20 pointer-events-none select-none flex flex-col items-center"
+                        style={{ animation: floatAnim }}
+                      >
+                        <img
+                          src={vialImgSrc}
+                          alt={`Botol 3D ${shortName}`}
+                          className={`w-[34px] sm:w-[42px] h-auto object-contain transform ${tiltClass} group-hover/stock:rotate-0 group-hover/stock:scale-110 transition-all duration-300 drop-shadow-[0_12px_18px_rgba(15,23,42,0.32)]`}
+                        />
+                        <div className="w-7 sm:w-9 h-1.5 -mt-1 rounded-full bg-slate-900/20 blur-[3px]"></div>
+                      </div>
+
+                      <div className="pr-10 sm:pr-14">
+                        <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-700 leading-tight block" title={v.name}>
+                          {shortName}
+                        </span>
                       </div>
                       <div className="mt-2 flex items-baseline gap-1.5">
                         <span className="text-2xl sm:text-3xl font-black leading-none text-slate-900">{qty}</span>
                         <span className="text-[11px] sm:text-xs font-bold text-slate-500">{unitLabel}</span>
                       </div>
-                      <span className={`inline-flex items-center self-start px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold mt-2 leading-tight ${badgeStyle}`}>
-                        {qty <= 0 ? 'Stok Habis' : qty <= (isPolio ? 10 : 5) ? 'Menipis' : 'Tersedia'}
+                      <span className={`inline-flex items-center gap-1.5 self-start px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold mt-2 leading-tight ${badgeStyle}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`}></span>
+                        <span>{qty <= 0 ? 'Stok Habis' : qty <= (isPolio ? 10 : 5) ? 'Menipis' : 'Tersedia'}</span>
                       </span>
                     </div>
                   );
@@ -603,6 +651,17 @@ export function TravelLandingPage() {
       {/* Tema: Card Biru, Tulisan Putih, Card Icon Hijau, Isi Icon Hitam           */}
       {/* ========================================================================= */}
       <section id="value-propositions" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-8">
+        {/* Section Heading untuk 4 Card Layanan Unggulan */}
+        <div className="flex flex-col items-center text-center mb-8 sm:mb-10">
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-wide uppercase">
+            KEUNGGULAN LAYANAN KAMI
+          </h2>
+          <div className="w-16 h-1 bg-[#A7FF00] rounded-full mt-2"></div>
+          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-3 max-w-2xl">
+            Standar pelayanan vaksinasi internasional yang aman, terjadwal, dan terintegrasi resmi di RSUD Al-Mulk Kota Sukabumi.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           
           {/* Feature 1: Layanan Vaksinasi Internasional */}
