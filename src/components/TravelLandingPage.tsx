@@ -222,7 +222,7 @@ export function TravelLandingPage() {
               </h1>
 
               {/* Cursive Subtitle */}
-              <p className="mt-2.5 sm:mt-3 text-xl sm:text-3xl lg:text-4xl font-serif italic text-white drop-shadow-[0_2px_10px_rgba(0,35,140,0.40)] font-medium tracking-wide">
+              <p className="mt-2.5 sm:mt-3 text-xl sm:text-3xl lg:text-4xl font-serif italic text-white drop-shadow-[0_2px_12px_rgba(0,35,140,0.50)] font-black tracking-wide">
                 Travel Safe. Stay Protected.
               </p>
 
@@ -423,11 +423,11 @@ export function TravelLandingPage() {
 
             <div className="relative z-10">
               <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 sm:mb-4">
-                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-[#3F9B00] to-[#52B700] border border-[#A7FF00]/65 text-white px-3.5 sm:px-4 py-2 rounded-2xl shadow-[0_6px_18px_rgba(0,0,0,0.18)]">
+                <div className="inline-flex items-center gap-2 bg-[#A7FF00] text-slate-950 px-3.5 sm:px-4 py-2 rounded-full shadow-md shadow-[#A7FF00]/30">
                   <span className="inline-flex items-center justify-center shrink-0" style={{ animation: 'vaccineMove 1.8s ease-in-out infinite' }}>
-                    <Syringe size={16} strokeWidth={2.5} className="text-white drop-shadow-[0_1px_2px_rgba(0,40,0,0.35)]" />
+                    <Syringe size={16} strokeWidth={2.5} className="text-slate-950" />
                   </span>
-                  <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,40,0,0.35)]">
+                  <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-950">
                     Ketersediaan Stok Realtime
                   </span>
                 </div>
@@ -898,7 +898,7 @@ export function TravelLandingPage() {
       {/* 5. DAFTAR HARGA VAKSIN SECTION                                           */}
       {/* Sesuai Permintaan User: 3 Vaksin (Meningitis, Polio, Influenza)          */}
       {/* ========================================================================= */}
-      <section id="pricing-details" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <section id="pricing-details" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-0">
         
         {/* Outer Container with Blue Gradient and 4 Vaccine Cards (overflow-visible for 3D Pop-Out effect) */}
         <div className="bg-gradient-to-r from-[#0038D1] via-[#0052FF] to-[#38BDF8] rounded-[36px] p-6 lg:p-10 shadow-[0_24px_60px_rgba(2,132,199,0.20)] relative overflow-visible">
@@ -1181,7 +1181,7 @@ export function TravelLandingPage() {
       {/* ========================================================================= */}
       {/* 6. ALUR PELAYANAN VAKSINASI (HOW TO BOOK REPLACEMENT)                     */}
       {/* ========================================================================= */}
-      <section id="how-to-book" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <section id="how-to-book" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-16">
         
         <div className="flex flex-col items-center text-center mb-12">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-wide uppercase">
