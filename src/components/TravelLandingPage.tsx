@@ -221,8 +221,8 @@ export function TravelLandingPage() {
                 </span>
               </h1>
 
-              {/* Cursive Subtitle */}
-              <p className="mt-2.5 sm:mt-3 text-xl sm:text-3xl lg:text-4xl font-serif italic text-white drop-shadow-[0_2px_12px_rgba(0,35,140,0.50)] font-black tracking-wide">
+              {/* High-Contrast Bold Editorial Italic Subtitle */}
+              <p className="mt-2.5 sm:mt-3 font-['Crimson_Pro',Georgia,serif] italic font-extrabold text-[26px] sm:text-[34px] lg:text-[42px] leading-[1.1] text-white drop-shadow-[0_2px_12px_rgba(0,35,140,0.50)] tracking-tight">
                 Travel Safe. Stay Protected.
               </p>
 
